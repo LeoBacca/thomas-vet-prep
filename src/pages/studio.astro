@@ -55,7 +55,7 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
       <p class="goal-note">💡 Più di <b>15-20 card nuove al giorno</b> col tempo diventano pesanti: si accumulano i ripassi dei giorni prima. Meglio una data realistica e un ritmo costante.</p>
     </div>
 
-    <div class="s-panel">
+    <div class="s-panel reveal">
       <h2>📅 Calendario dello studio
         <span class="help" tabindex="0" aria-label="Cos'è">?
           <span class="help-bubble">
@@ -74,12 +74,12 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
         <span class="cell l3"></span><span class="cell l4"></span> tante 💪</div>
     </div>
 
-    <div class="s-panel">
+    <div class="s-panel reveal">
       <h2>🏆 Padronanza</h2>
       <div id="mastery"></div>
     </div>
 
-    <div class="s-panel">
+    <div class="s-panel reveal">
       <h2>🎖️ Medaglie <small style="color:var(--muted,#666)">(<span id="achCount">0</span>/<span id="achTotal">0</span>)</small></h2>
       <div class="medals" id="medals"></div>
     </div>
@@ -109,6 +109,28 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
     import { signInGoogle, signOutCloud, onUser, cloudConfigured } from '../scripts/studio/cloud.js';
 
     const $ = (id) => document.getElementById(id);
+    const REDUCE = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // riempie le barre "differite" (data-w) dentro a un contenitore
+    function fillBars(root) {
+      root.querySelectorAll('[data-w]').forEach((s) => { s.style.width = s.dataset.w; });
+    }
+
+    // contatore XP che "conta su" al primo caricamento (solo estetica)
+    let xpCounted = false;
+    function countUpXp(target, suffix) {
+      const el = $('xpLabel');
+      if (REDUCE || xpCounted || target <= 0) { el.textContent = target + suffix; xpCounted = true; return; }
+      xpCounted = true;
+      const t0 = performance.now(), DUR = 800;
+      const step = (t) => {
+        const k = Math.min(1, (t - t0) / DUR);
+        const eased = 1 - Math.pow(1 - k, 3);
+        el.textContent = Math.round(target * eased) + suffix;
+        if (k < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }
 
     function render() {
       const state = load();
@@ -121,7 +143,7 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
       $('level').childNodes[0].nodeValue = 'Livello ' + lv.level + ' ';
       $('levelName').textContent = lv.name;
       $('xpFill').style.width = lv.pct + '%';
-      $('xpLabel').textContent = state.xp + ' XP · ' + lv.intoLevel + '/' + lv.span + ' al prossimo livello';
+      countUpXp(state.xp, ' XP · ' + lv.intoLevel + '/' + lv.span + ' al prossimo livello');
 
       // streak
       $('streak').textContent = state.streak.current;
@@ -220,26 +242,57 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
         if (!e || !e.total) continue;
         any = true;
         const pct = Math.round((e.mastered / e.total) * 100);
+        // barra "battle pass": riempimento differito (data-w, parte quando entra in vista),
+        // tacche milestone a 25/50/75 che si accendono quando superate, chip percentuale
+        const ticks = [25, 50, 75].map(t =>
+          '<i class="tick t' + t + (pct >= t ? ' hit' : '') + '" style="left:' + t + '%"></i>').join('');
         const row = document.createElement('div');
-        row.className = 'mastery-item';
+        row.className = 'mastery-item mat-' + mat.key;
         row.innerHTML = '<span class="lbl">' + mat.emoji + ' ' + mat.nome + '</span>' +
-          '<div class="bar"><span style="width:' + pct + '%"></span></div>' +
-          '<span class="num">' + e.mastered + '/' + e.total + ' card</span>';
+          '<div class="track-wrap"><div class="bar bp"><span data-w="' + pct + '%"></span></div>' + ticks + '</div>' +
+          '<span class="num">' + e.mastered + '/' + e.total + ' <b class="pct-chip">' + pct + '%</b></span>';
         box.appendChild(row);
       }
       if (!any) box.innerHTML = '<p style="color:var(--muted,#666);margin:0">Studia qualche card per vedere qui i progressi di padronanza.</p>';
+      // se il pannello è già stato rivelato (re-render dopo un sync), riempi subito
+      const panel = box.closest('.reveal');
+      if (!panel || panel.classList.contains('in')) fillBars(box);
+    }
+
+    // data di sblocco medaglia: ISO completo -> "12 lug 2026"
+    function fmtUnlock(iso) {
+      try { return new Date(iso).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' }); }
+      catch { return ''; }
     }
 
     function renderMedals(state) {
       const box = $('medals'); box.innerHTML = '';
-      let got = 0;
-      for (const a of ACHIEVEMENTS) {
-        const has = !!state.achievements[a.id];
-        if (has) got++;
-        const el = document.createElement('div');
-        el.className = 'medal' + (has ? ' got' : '');
-        el.innerHTML = '<span class="ic">' + a.icon + '</span><span class="nm">' + a.name + '</span><span class="ds">' + a.desc + '</span>';
-        box.appendChild(el);
+      let got = 0, i = 0;
+      const cats = [...new Set(ACHIEVEMENTS.map(a => a.cat))];
+      for (const cat of cats) {
+        const head = document.createElement('div');
+        head.className = 'medal-cat';
+        head.textContent = cat;
+        box.appendChild(head);
+        const grid = document.createElement('div');
+        grid.className = 'medals-grid';
+        box.appendChild(grid);
+        for (const a of ACHIEVEMENTS.filter(x => x.cat === cat)) {
+          const when = state.achievements[a.id];
+          const has = !!when;
+          if (has) got++;
+          const tier = a.tier || 'bronzo';
+          const el = document.createElement('div');
+          el.className = 'medal tier-' + tier + (has ? ' got' : '');
+          el.style.setProperty('--i', i++);
+          el.innerHTML =
+            '<span class="tier-chip">' + tier.toUpperCase() + '</span>' +
+            '<span class="medal-shield"><span class="ic">' + a.icon + '</span>' + (has ? '' : '<span class="lock">🔒</span>') + '</span>' +
+            '<span class="nm">' + a.name + '</span>' +
+            '<span class="ds">' + a.desc + '</span>' +
+            (has ? '<span class="dt">🏴‍☠️ ' + fmtUnlock(when) + '</span>' : '');
+          grid.appendChild(el);
+        }
       }
       $('achCount').textContent = got;
       $('achTotal').textContent = ACHIEVEMENTS.length;
@@ -305,6 +358,24 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
     }
 
     render();
+
+    // Reveal allo scroll: i pannelli bassi entrano in scena quando arrivi lì,
+    // e le barre Padronanza si riempiono in quel momento (effetto battle pass).
+    // Con reduced-motion o senza IntersectionObserver: tutto visibile subito.
+    if (REDUCE || !('IntersectionObserver' in window)) {
+      document.querySelectorAll('.reveal').forEach((p) => p.classList.add('in'));
+      fillBars(document.body);
+    } else {
+      const io = new IntersectionObserver((entries) => {
+        for (const en of entries) {
+          if (!en.isIntersecting) continue;
+          en.target.classList.add('in');
+          fillBars(en.target);
+          io.unobserve(en.target);
+        }
+      }, { threshold: 0.15 });
+      document.querySelectorAll('.reveal').forEach((p) => io.observe(p));
+    }
 
     // Buggy dice una frase motivazionale a caso a ogni apertura della dashboard
     { const bt = $('buggyText'); if (bt) bt.textContent = frasaRandom(buggyMotivazionali); }
