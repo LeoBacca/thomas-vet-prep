@@ -13,34 +13,45 @@ h1 { color: var(--navy); }
 
 /* ---------- header: tolda di nave ---------- */
 .site-header {
-  background: linear-gradient(180deg, var(--navy), #0d3454);
+  background: linear-gradient(160deg, var(--navy) 0%, #0d3454 60%, #114a77 100%);
   border-bottom: 3px solid var(--gold);
-  box-shadow: 0 2px 0 #07223a;
+  box-shadow: 0 4px 18px rgba(7, 34, 58, .35);
+  backdrop-filter: saturate(1.2);
 }
-.brand { color: #fff !important; font-size: 1.25rem; }
+.brand { color: #fff !important; font-size: 1.3rem; text-shadow: 0 2px 4px rgba(0, 0, 0, .35); }
 .brand span { color: var(--gold) !important; }
 .nav a { color: #cfe0ee; }
-.nav a:hover { color: var(--gold); }
+.nav a:hover { color: var(--gold); background: rgba(224, 165, 38, .12); }
 
 /* ---------- link / accenti ---------- */
 a:hover { color: var(--gold); }
 
 /* ---------- carte "wanted poster" ---------- */
 .card {
-  border: 2px solid var(--border);
-  box-shadow: 0 2px 0 rgba(10,41,66,.06);
-  transition: transform .12s ease, box-shadow .12s ease, border-color .12s ease;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+  transition: transform .18s cubic-bezier(.22, 1, .36, 1), box-shadow .18s ease, border-color .18s ease;
   position: relative;
+  overflow: hidden;
+}
+/* filo d'oro in cima alla carta, si accende in hover */
+.card::before {
+  content: "";
+  position: absolute; inset: 0 0 auto 0; height: 3px;
+  background: var(--grad-gold);
+  opacity: 0;
+  transition: opacity .18s ease;
 }
 .card:hover {
-  transform: translateY(-2px);
-  border-color: var(--gold);
-  box-shadow: 0 8px 22px rgba(10,41,66,.14);
+  transform: translateY(-3px);
+  border-color: rgba(224, 165, 38, .65);
+  box-shadow: var(--shadow-lg), 0 0 0 1px rgba(224, 165, 38, .25);
 }
+.card:hover::before { opacity: 1; }
 
 /* ---------- footer: legno + corda ---------- */
 .site-footer {
-  background: linear-gradient(180deg, transparent, rgba(10,41,66,.04));
+  background: linear-gradient(180deg, transparent, rgba(10, 41, 66, .05));
   border-top: 2px dashed var(--rope);
 }
 
@@ -99,17 +110,32 @@ main { position: relative; }
   margin: .2rem 0 1rem;
 }
 .buggy-dash .buggy { width: clamp(72px, 16vw, 104px); height: auto; flex: none; }
+/* dondolio pigro di Buggy, da vero capitano */
+@media (prefers-reduced-motion: no-preference) {
+  .buggy-dash .buggy { animation: buggy-bob 4.5s ease-in-out infinite; }
+}
+@keyframes buggy-bob {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-5px) rotate(-1.5deg); }
+}
 .speech-bubble {
   position: relative;
-  background: var(--paper);
+  background: linear-gradient(160deg, #faf5e4, var(--paper));
   border: 2px solid var(--navy);
-  border-radius: 14px;
+  border-radius: 16px;
   padding: .7rem .95rem;
   font-weight: 600;
   color: var(--navy);
   line-height: 1.35;
-  box-shadow: 0 3px 0 rgba(10,41,66,.12);
+  box-shadow: var(--shadow-md);
   max-width: 520px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .speech-bubble { animation: bubble-in .35s cubic-bezier(.34, 1.4, .64, 1) both; }
+}
+@keyframes bubble-in {
+  from { opacity: 0; transform: translateX(-6px) scale(.94); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
 }
 /* codina del fumetto verso Buggy */
 .speech-bubble::before,
@@ -118,7 +144,7 @@ main { position: relative; }
   border: 8px solid transparent;
 }
 .speech-bubble::before { border-right-color: var(--navy); left: -18px; }
-.speech-bubble::after  { border-right-color: var(--paper); left: -14px; }
+.speech-bubble::after  { border-right-color: #faf5e4; left: -14px; }
 
 /* --- SESSIONE: testa di un cane che incoraggia sull'errore (vignetta) --- */
 .dog-pop {
@@ -128,22 +154,22 @@ main { position: relative; }
   margin: .7rem 0 0;
   opacity: 0;
   transform: translateY(8px) scale(.9);
-  transition: opacity .25s ease, transform .25s ease;
+  transition: opacity .25s ease, transform .25s cubic-bezier(.34, 1.4, .64, 1);
   pointer-events: none;
 }
 .dog-pop.show { opacity: 1; transform: translateY(0) scale(1); }
-.dog-pop .dog { width: 64px; height: 64px; flex: none; border-radius: 50%; object-fit: cover;
+.dog-pop .dog { width: 68px; height: 68px; flex: none; border-radius: 50%; object-fit: cover;
   background: #fff;
-  filter: drop-shadow(0 0 2px #fff) drop-shadow(0 3px 5px rgba(10,41,66,.28)); }
+  box-shadow: 0 0 0 3px #fff, 0 0 0 4px rgba(210, 59, 59, .35), 0 4px 10px rgba(10, 41, 66, .28); }
 .comic-bubble {
   position: relative;
   background: #fff;
   border: 2px solid var(--buggy);
-  border-radius: 14px;
+  border-radius: 16px;
   padding: .5rem .8rem;
   font-weight: 700;
   color: var(--navy);
-  box-shadow: 0 3px 0 rgba(210,59,59,.18);
+  box-shadow: 0 4px 14px rgba(210, 59, 59, .18);
 }
 .comic-bubble::before,
 .comic-bubble::after {
