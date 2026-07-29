@@ -67,6 +67,56 @@ export function recommendedNewPerDay(state) {
   return { perDay, fromDate: true, remaining, days };
 }
 
+// Sceglie k card nuove mescolando le materie in proporzione a quante ne restano
+// da introdurre per ciascuna (così chimica/fisica/biologia finiscono insieme),
+// invece di prenderle in ordine di mazzo (che dava settimane di sola chimica).
+// Apporzionamento a resto maggiore, poi interleave round-robin. Deterministico.
+export function pickNewMix(fresh, k) {
+  if (k <= 0 || !fresh.length) return [];
+  k = Math.min(k, fresh.length);
+
+  const groups = new Map();
+  for (const c of fresh) {
+    if (!groups.has(c.materia)) groups.set(c.materia, []);
+    groups.get(c.materia).push(c);
+  }
+  if (groups.size <= 1) return fresh.slice(0, k);
+
+  // ordine stabile: MATERIE prima, eventuali materie sconosciute in coda
+  const keys = [...MATERIE.map(m => m.key).filter(m => groups.has(m)),
+                ...[...groups.keys()].filter(m => !MATERIE.some(x => x.key === m))];
+
+  const total = fresh.length;
+  const take = {}, frac = {};
+  let assigned = 0;
+  for (const m of keys) {
+    const quota = k * groups.get(m).length / total;
+    take[m] = Math.floor(quota);
+    frac[m] = quota - take[m];
+    assigned += take[m];
+  }
+  // slot residui alle materie col resto frazionario maggiore (tiebreak: gruppo più grande, poi ordine keys)
+  let leftover = k - assigned;
+  const order = keys.slice().sort((a, b) =>
+    (frac[b] - frac[a]) || (groups.get(b).length - groups.get(a).length) || (keys.indexOf(a) - keys.indexOf(b)));
+  for (let i = 0; leftover > 0; i = (i + 1) % order.length) {
+    const m = order[i];
+    if (take[m] < groups.get(m).length) { take[m]++; leftover--; }
+    else if (order.every(x => take[x] >= groups.get(x).length)) break;
+  }
+
+  // interleave round-robin sulle prime take[m] card di ogni materia
+  const picked = [];
+  for (let i = 0; picked.length < k; i++) {
+    let any = false;
+    for (const m of keys) {
+      if (i < take[m]) { picked.push(groups.get(m)[i]); any = true; }
+    }
+    if (!any) break;
+  }
+  return picked.slice(0, k);
+}
+
 // Coda della sessione: prima le DOVUTE (già viste e scadute), poi le NUOVE fino al limite.
 export function buildQueue(state, opts = {}) {
   const newPerDay = opts.newPerDay ?? recommendedNewPerDay(state).perDay;
@@ -80,11 +130,11 @@ export function buildQueue(state, opts = {}) {
     if (!st || !st.reps) fresh.push(c);
     else if (isDue(st, now)) due.push(c);
   }
-  // dovute: dalla più "in ritardo"; nuove: in ordine di mazzo, limitate
+  // dovute: dalla più "in ritardo"; nuove: mix proporzionale tra le materie
   due.sort((a, b) => new Date(state.cards[a.id].due) - new Date(state.cards[b.id].due));
   const newToday = countNewToday(state);
   const remainingNew = Math.max(0, newPerDay - newToday);
-  return [...due, ...fresh.slice(0, remainingNew)];
+  return [...due, ...pickNewMix(fresh, remainingNew)];
 }
 
 export function countDue(state) {
