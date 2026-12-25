@@ -251,18 +251,29 @@ export function frasaRandom(arr) {
 // Testi di una gag, singola o a striscia.
 export const testiGag = (gag) => gag.vignette ? gag.vignette.map((v) => v.testo) : [gag.testo];
 
+// Ultima gag di ogni tipo, a parte: le frasi dei cani riempiono la memoria qui sopra
+// e farebbero uscire l'ultima gag, che così tornerebbe subito.
+const ultimaPer = {};
+function pescaGag(tipo, lista) {
+  const prima = ultimaPer[tipo] ?? [];
+  const diverse = lista.filter((g) => !testiGag(g).some((t) => prima.includes(t)));
+  const gag = pescaNuovo(diverse.length ? diverse : lista, testiGag);
+  if (gag) ultimaPer[tipo] = testiGag(gag);
+  return gag;
+}
+
 // Gag a caso per un momento. formato: "singola" | "striscia" | undefined (entrambe).
 export function gagRandom(quando, formato) {
   const lista = [
     ...(formato === "striscia" ? [] : gagSingole),
     ...(formato === "singola" ? [] : gagStrisce),
   ].filter((g) => g.quando.includes(quando));
-  return pescaNuovo(lista, testiGag);
+  return pescaGag(quando, lista);
 }
 
-// Pesca solo tra questi testi (o id di striscia).
-const traQueste = (...nomi) =>
-  pescaNuovo([...gagSingole, ...gagStrisce].filter((g) => nomi.includes(g.id ?? g.testo)), testiGag);
+// Pesca solo tra questi testi.
+const traQueste = (tipo, ...testi) =>
+  pescaGag(tipo, gagSingole.filter((g) => testi.includes(g.testo)));
 
 // Ogni quanto parla la ciurma negli eventi frequenti (1 = sempre).
 const FREQUENZA = { giusta: 0.35, pausa: 0.12 };
@@ -273,25 +284,22 @@ const testiErrore = gagSingole
   .map((g) => g.testo);
 
 const MARLON = ["Ma chi è marlon oh?", "Ma chi sei marlon oh?", "Marlon? Stai all'apped !!"];
-let ultimoMarlon;
 
 // La regia: quale gag per quale evento. Restituisce null quando è meglio tacere.
 // giuste / sbagliate = risposte di fila, contando quella appena data.
 export function reazione(evento, { giuste = 0, sbagliate = 0, perfetto, sempre } = {}) {
   if (evento === "sbagliata") {
-    if (sbagliate === 2) return traQueste("Ma tu sei proprio mr T");
-    if (sbagliate === 3) return traQueste("MA allora tu sei proprio mr T");
-    if (sbagliate === 4) return traQueste("Ma falla finished");
+    if (sbagliate === 2) return traQueste("sbagliata", "Ma tu sei proprio mr T");
+    if (sbagliate === 3) return traQueste("sbagliata", "MA allora tu sei proprio mr T");
+    if (sbagliate === 4) return traQueste("sbagliata", "Ma falla finished");
     // Primo errore, o dal quinto in poi: ogni tanto un "Ah mo..." sarcastico o la cellula.
     const fisse = sbagliate > 4 ? ["Ma falla finished", "Iphone DIUO"] : ["Ma tu stai Tutto T", "Iphone DIUO"];
-    if (Math.random() < 0.65) return traQueste(...fisse);
-    return traQueste(...testiErrore);
+    if (Math.random() < 0.65) return traQueste("sbagliata", ...fisse);
+    return traQueste("sbagliata", ...testiErrore);
   }
   if (evento === "giusta" || evento === "combo") {
     if (giuste && giuste % 5 === 0) {      // ogni 5 di fila arriva Marlon, mai con la stessa battuta di prima
-      const gag = traQueste(...MARLON.filter((t) => t !== ultimoMarlon));
-      ultimoMarlon = gag.testo;
-      return gag;
+      return traQueste("marlon", ...MARLON);
     }
     if (evento === "combo") return gagRandom("giusta", "singola");
   }
