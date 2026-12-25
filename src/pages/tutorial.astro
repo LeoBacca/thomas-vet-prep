@@ -1,8 +1,10 @@
 ---
-// /tutorial/ mostra lo stesso contenuto della home (fonte unica: TutorialContent.astro).
+// /tutorial/ mostra lo stesso percorso della home (fonte unica: TutorialContent.astro).
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import Fumetto from '@/components/Fumetto.astro';
 import TutorialContent from '@/components/TutorialContent.astro';
 ---
 <BaseLayout title="Tutorial">
   <TutorialContent />
+  <Fumetto quando="dashboard" style="margin-top:2.6rem" />
 </BaseLayout>

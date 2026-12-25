@@ -2,13 +2,16 @@
 import '@/styles/global.css';
 import '@/styles/pirata.css';
 
-interface Props { title?: string; }
-const { title } = Astro.props;
+interface Props { title?: string; larga?: boolean; } // larga: main a --maxw-wide (home, risorse)
+const { title, larga = false } = Astro.props;
 // titolo completo calcolato qui: dentro <title> serve UNA sola espressione, altrimenti
 // Astro stacca il testo statico finale e finisce fuori dall'<head>.
 const pageTitle = title ? `${title} · Prep Veterinaria` : 'Prep Veterinaria';
 const base = import.meta.env.BASE_URL;
 const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
+const path = Astro.url.pathname;
+const materia = path.match(/\/risorse\/(fisica|biologia|chimica)\//)?.[1]; // colora la pagina (--mat)
+const sezioni = [['tutorial/', 'Tutorial'], ['risorse/', 'Risorse'], ['studio/', 'Studio']];
 ---
 <!doctype html>
 <html lang="it">
@@ -17,42 +20,50 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="generator" content={Astro.generator} />
     <title>{pageTitle}</title>
-    <!-- font: Pirata One "da insegna" per i titoli + Nunito per il corpo -->
+    <meta name="theme-color" content="#10172f" />
+    <link rel="icon" href={`data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 44"><path d="M20 2 37 8v14c0 10-7 16-17 20C10 38 3 32 3 22V8Z" fill="#e01b2d" stroke="#ffc52e" stroke-width="3"/><g fill="#fff6dc"><circle cx="20" cy="26" r="6"/><circle cx="11.500" cy="18.500" r="2.700"/><circle cx="17" cy="14" r="2.700"/><circle cx="23" cy="14" r="2.700"/><circle cx="28.500" cy="18.500" r="2.700"/></g></svg>')}`} />
+    <!-- font: Barlow Condensed (titoli), Barlow (testo), Bangers (onomatopee) -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Barlow+Condensed:ital,wght@0,700;1,800;1,900&family=Barlow:ital,wght@0,400;0,600;0,700;0,800;1,400;1,700&display=swap" rel="stylesheet" />
   </head>
-  <body>
+  <body class={materia && `mat-${materia}`}>
     <header class="site-header">
       <div class="inner">
-        <a class="brand" href={u('')}>Prep <span>Veterinaria</span></a>
-        <nav class="nav">
-          <a href={u('tutorial/')}>Tutorial</a>
-          <a href={u('risorse/')}>Risorse</a>
-          <a href={u('studio/')}>Studio</a>
+        <a class="brand" href={u('')}>
+          <!-- emblema originale: scudo con zampa -->
+          <svg class="emblema" viewBox="0 0 40 44" aria-hidden="true">
+            <path d="M20 2 37 8v14c0 10-7 16-17 20C10 38 3 32 3 22V8Z" fill="var(--gold)" stroke="var(--outline)" stroke-width="2.5" stroke-linejoin="round" />
+            <path d="M20 6 33 10.600v11.200c0 7.600-5 12-13 15.700C12 33.800 7 29.400 7 21.800V10.600Z" fill="var(--red)" />
+            <g fill="var(--paper)">
+              <path d="M20 19.500c4 0 7.200 4.200 7.200 7.300 0 2.500-2 3.400-3.800 3-1.300-.3-2.200-.6-3.400-.6s-2.100.3-3.400.6c-1.800.4-3.800-.5-3.800-3 0-3.100 3.200-7.300 7.200-7.300Z" />
+              <ellipse cx="11.800" cy="18.600" rx="2.100" ry="2.900" transform="rotate(-24 11.800 18.600)" />
+              <ellipse cx="17" cy="14.200" rx="2.200" ry="3.100" transform="rotate(-8 17 14.200)" />
+              <ellipse cx="23" cy="14.200" rx="2.200" ry="3.100" transform="rotate(8 23 14.200)" />
+              <ellipse cx="28.200" cy="18.600" rx="2.100" ry="2.900" transform="rotate(24 28.200 18.600)" />
+            </g>
+          </svg>
+          <div class="brand-nome">Prep <span>Veterinaria</span></div>
+        </a>
+        <nav class="nav" aria-label="Sezioni">
+          {sezioni.map(([p, nome]) => <a href={u(p)} aria-current={path.startsWith(u(p)) ? 'page' : undefined}>{nome}</a>)}
         </nav>
       </div>
     </header>
 
-    <main>
+    <slot name="copertina" />
+
+    <main class:list={{ larga }}>
       <slot />
     </main>
 
     <footer class="site-footer">
-      Fatto con cura per Thomas · Semestre filtro · Fisica · Biologia · Chimica
+      <p class="motto">Prima il ripasso, poi il camice</p>
+      <p>Fatto con cura per Thomas · Semestre filtro · Fisica, Biologia, Chimica</p>
     </footer>
 
-    <!-- Diagrammi "disegnati a mano" (estetica Excalidraw) resi via Mermaid -->
-    <script type="module" is:inline>
-      import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
-      mermaid.initialize({
-        startOnLoad: true,
-        look: 'handDrawn',
-        theme: 'default',
-        securityLevel: 'loose',
-        fontFamily: 'ui-sans-serif, system-ui, sans-serif',
-      });
-    </script>
+    <!-- Diagrammi Mermaid: caricamento, tema e resa stanno in diagrams.js -->
+    <script>import '../scripts/diagrams.js';</script>
 
     <!-- Progressi (Letto / Video visto) + quiz interattivi — stato locale nel browser + sync cloud -->
     <script>
@@ -75,7 +86,9 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
       }
       function refreshChecks() {
         document.querySelectorAll('[data-prog-check]').forEach((c) => {
-          c.classList.toggle('on', !!topic(c.dataset.id).read);
+          const on = !!topic(c.dataset.id).read;
+          c.classList.toggle('on', on);
+          c.setAttribute('aria-pressed', String(on));
         });
       }
       function refreshBars() {
@@ -116,6 +129,14 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
           });
           const exp = quiz.querySelector('.spiegazione');
           if (exp) exp.hidden = false;
+        }
+      });
+
+      // le spunte dell'elenco sono <span role="button">: rispondono anche a Invio e Spazio
+      document.addEventListener('keydown', (e) => {
+        if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-prog-check]')) {
+          e.preventDefault();
+          e.target.click();
         }
       });
 

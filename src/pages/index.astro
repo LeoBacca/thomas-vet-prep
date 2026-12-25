@@ -1,8 +1,143 @@
 ---
-// La HOME mostra il contenuto del tutorial (fonte unica: TutorialContent.astro).
+// HOME: copertina + squadra + missioni, poi il tutorial completo (fonte unica: TutorialContent.astro).
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import TutorialContent from '@/components/TutorialContent.astro';
+import Mascotte from '@/components/Mascotte.astro';
+import Fumetto from '@/components/Fumetto.astro';
+const base = import.meta.env.BASE_URL;
+const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
+
+const squadra = [
+  { nome: 'Buggy', ruolo: 'Il capitano', img: 'buggy-hero.png', colore: 'var(--steel)', testo: 'Zero poteri da fenomeno, eppure eccolo lì. Tiene il conto dei giorni di fila.' },
+  { nome: 'Border', ruolo: 'Il ripasso', img: 'dog-border.png', colore: 'var(--red)', testo: 'Raduna le carte e te le riporta il giorno giusto, prima che scappino.' },
+  { nome: 'Koni', ruolo: 'La costanza', img: 'dog-koni.png', colore: 'var(--gold)', testo: 'Venti minuti oggi, venti domani. Non salta un giorno, nemmeno a Natale.' },
+  { nome: 'Chi', ruolo: 'Il recall', img: 'dog-chi.png', colore: 'var(--blue)', testo: 'Piccolo, ma azzanna ogni domanda finché la risposta non esce.' },
+];
 ---
-<BaseLayout title="Home">
-  <TutorialContent />
+<BaseLayout title="Home" larga>
+  <section class="copertina" slot="copertina" style={`--cielo:url(${u('art/hero-bg.webp')})`}>
+    <div class="dentro">
+      <div class="titolo">
+        <h1>Squadra riunita. <span>Manca solo il camice.</span></h1>
+        <p>Fisica, Biologia e Chimica del semestre filtro, <strong>15–30 minuti al giorno</strong>.</p>
+        <div class="azioni">
+          <a class="cta oro" href={u('studio/sessione/')}>Studia oggi</a>
+          <a class="cta notte" href={u('tutorial/')}>Come funziona</a>
+        </div>
+      </div>
+      <Mascotte src="buggy-crew.png" class="ciurma" alt="Buggy a braccia conserte con Border, Koni e Chi, i 3 cani di Thomas" loading="eager" />
+    </div>
+  </section>
+
+  <h2 class="primo">La squadra</h2>
+  <ul class="squadra">
+    {squadra.map((s) => (
+      <li style={`--c:${s.colore}`}>
+        <div class="ritratto"><Mascotte src={s.img} decorative /></div>
+        <div class="scheda">
+          <h3>{s.nome}</h3>
+          <p class="ruolo">{s.ruolo}</p>
+          <p>{s.testo}</p>
+        </div>
+      </li>
+    ))}
+  </ul>
+
+  <h2>Scegli la missione</h2>
+  <div class="missioni">
+    <a class="grande" href={u('studio/')}>
+      <h3>Studio</h3>
+      <p>Flashcard, livelli e medaglie. Da qui si parte, tutti i giorni.</p>
+    </a>
+    <a class="blu" href={u('risorse/')}>
+      <h3>Risorse</h3>
+      <p>287 argomenti spiegati semplici, con schemi, video e quiz.</p>
+    </a>
+    <a class="oro" href={u('studio/sfida/')}>
+      <h3>Sfida</h3>
+      <p>Domande a tempo, con le combo. Solo se hai voglia di menare.</p>
+    </a>
+  </div>
+
+  <Fumetto quando="dashboard" class="gag" />
+
+  <div class="colonna">
+    <h2>Il piano di battaglia</h2>
+    <TutorialContent copertina={false} />
+  </div>
 </BaseLayout>
+
+<style>
+  /* copertina a tutta larghezza sul cielo di public/art/hero-bg.webp */
+  .copertina {
+    position: relative; overflow: hidden; isolation: isolate;
+    background: linear-gradient(90deg, rgb(2 4 11 / .55), transparent 60%), var(--cielo) 62% 100% / cover no-repeat, var(--surface);
+    border-bottom: var(--stroke) solid var(--outline); box-shadow: 0 4px 0 var(--red);
+  }
+  .dentro { max-width: var(--maxw-wide); margin: 0 auto; padding: 1.4rem 1.1rem 0; display: flex; flex-direction: column; }
+  .titolo { position: relative; z-index: 1; }
+  .copertina h1 {
+    font-size: clamp(3.2rem, 15.5vw, 6.6rem); line-height: .86; text-transform: uppercase; letter-spacing: -.015em;
+    margin: 0 0 .9rem; color: var(--paper);
+    text-shadow: 4px 4px 0 var(--outline);
+  }
+  .copertina h1 span { display: block; color: var(--gold); }
+  .copertina p { margin: 0 0 1.1rem; font-size: 1.15rem; line-height: 1.4; max-width: 34ch; text-shadow: 0 1px 3px var(--outline); }
+  .azioni { display: flex; flex-wrap: wrap; gap: .8rem; }
+  @media (max-width: 420px) { .azioni { flex-wrap: nowrap; gap: .6rem; } .azioni .cta { flex: 1; padding-inline: .5rem; font-size: 1.3rem; min-width: 0; text-align: center; } }
+  .copertina :global(.ciurma) { width: min(100%, 620px); margin: 1rem auto -6px; }
+  @media (min-width: 900px) {
+    .dentro { flex-direction: row; align-items: flex-end; gap: 1rem; padding-top: 2rem; }
+    .titolo { flex: 0 1 50%; align-self: center; padding-bottom: 2rem; }
+    .copertina :global(.ciurma) { flex: 1 1 50%; min-width: 0; margin: 0 -1rem -8px 0; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .copertina :global(.ciurma) { animation: entra .7s var(--ease-out) both; }
+    .copertina h1 { animation: sbam .45s var(--ease-pop) both; }
+  }
+  @keyframes entra { from { transform: translateY(18%) scale(.94); } }
+  @keyframes sbam { from { transform: scale(1.18) rotate(-2deg); } }
+
+  .primo { margin-top: 1.4rem; }
+  .squadra { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; }
+  .squadra li {
+    display: grid; grid-template-columns: 124px 1fr; overflow: hidden;
+    background: var(--surface); border: var(--stroke) solid var(--outline); border-radius: var(--radius); box-shadow: var(--shadow-md);
+  }
+  .ritratto { display: flex; align-items: flex-end; justify-content: center; overflow: hidden; background: var(--halftone), var(--c); }
+  .ritratto :global(img) { width: 100%; height: 124px; object-fit: contain; object-position: bottom; transition: transform var(--dur) var(--ease-pop); }
+  .squadra li:hover .ritratto :global(img) { transform: scale(1.08) rotate(-2deg); }
+  .scheda { padding: .8rem 1rem .9rem; }
+  .scheda h3 { margin: 0; font-size: 1.7rem; line-height: 1; }
+  .scheda p { margin: .4rem 0 0; font-size: 1rem; line-height: 1.42; color: var(--muted); }
+  .scheda .ruolo { margin-top: .15rem; font-weight: 700; color: var(--ink); }
+  @media (min-width: 640px) {
+    .squadra { grid-template-columns: 1fr 1fr; }
+  }
+  @media (min-width: 1000px) {
+    .squadra { grid-template-columns: repeat(4, 1fr); }
+    .squadra li { display: block; }
+    .ritratto { height: 220px; }
+    .ritratto :global(img) { height: 206px; }
+  }
+
+  .missioni { display: grid; gap: 1rem; margin-bottom: 2.4rem; }
+  .missioni a {
+    display: flex; flex-direction: column; justify-content: flex-end; min-height: 128px; padding: 1.1rem 1.25rem;
+    color: var(--on-red); text-decoration: none;
+    background: var(--halftone), var(--grad-red);
+    border: var(--stroke) solid var(--outline); border-radius: var(--radius); box-shadow: var(--shadow-md);
+    transition: transform var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out);
+  }
+  .missioni a:hover { transform: translate(-3px, -3px); box-shadow: var(--shadow-lg); }
+  .missioni .blu { background: var(--halftone), linear-gradient(160deg, var(--blue-deep), color-mix(in srgb, var(--blue-deep) 60%, var(--outline))); }
+  .missioni .oro { background: var(--grad-gold); color: var(--paper-ink); }
+  .missioni h3 { margin: 0; font-size: 2.4rem; font-weight: 900; line-height: .95; text-transform: uppercase; }
+  .missioni p { margin: .35rem 0 0; font-weight: 600; line-height: 1.4; max-width: 40ch; }
+  @media (min-width: 760px) {
+    .missioni { grid-template-columns: 1.5fr 1fr; grid-template-rows: 1fr 1fr; }
+    .missioni .grande { grid-row: span 2; min-height: 300px; }
+    .missioni .grande h3 { font-size: 5rem; }
+    .missioni .grande p { font-size: 1.2rem; }
+  }
+</style>

@@ -1,8 +1,112 @@
-// Frasi delle mascotte. Tono: pirata/One Piece + gergo del gruppo di Leo, senza freni.
+// Frasi e gag delle mascotte. Tono: pirata/One Piece + gergo del gruppo di Leo, senza freni.
 // Regola d'oro: max 2 gerghi/meme per frase (niente melting pot).
+// - gagSingole / gagStrisce: le gag del gruppo, scritte alla lettera. Le mostrano
+//   <Fumetto /> (lato server) e scripts/fumetti.js (lato client). Finiscono anche
+//   negli elenchi qui sotto, così ogni testo si scrive una volta sola.
+// - ahMo("...") : schema "Ah mo + qualsiasi cosa", sincero sulle risposte giuste, sarcastico sugli errori.
 // - buggyMotivazionali: Buggy accoglie Thomas in dashboard (incoraggiante/goliardico).
 // - cani[].frasi: ogni cane ha la SUA voce, dette sull'errore (per lo più incoraggianti,
 //   con qualche roast simpatico su Thomas tirando dentro il cast).
+
+// Chi parla nei fumetti.
+export const personaggi = {
+  buggy:  { nome: "Buggy",        img: "buggy-bubble.png" },
+  border: { nome: "Border collie", img: "dog-border.png" },
+  chi:    { nome: "Chihuahua",    img: "dog-chi.png" },
+  koni:   { nome: "Koni",         img: "dog-koni.png" },
+};
+
+// Espressione dei cani per momento: file dog-<nome>-<faccia>.png. Dove manca, faccia normale.
+const FESTA = { border: "happy", chi: "happy", koni: "happy" };
+export const facce = {
+  giusta: FESTA, combo: FESTA, medaglia: FESTA, vittoria: FESTA, perfetto: FESTA,
+  sbagliata: { border: "facepalm", chi: "shock", koni: "sad" },
+  sconfitta: { border: "sad", chi: "angry", koni: "sad" },
+  pausa: { koni: "sleep" },
+  dashboard: { koni: "hungry" },
+};
+
+// Schema "Ah mo + qualsiasi cosa". Es. ahMo("ne hai prese 5 di fila").
+export const ahMo = (cosa) => `Ah mo ${cosa}`;
+
+// quando: dashboard | pausa | giusta | sbagliata | medaglia | vittoria | perfetto | sconfitta
+// urlo: true = balloon a esplosione (solo testi cortissimi).
+// faccia: espressione fissa del cane, vince su quella del momento.
+// Senza "quando" = la chiama solo reazione() qui sotto, in un punto preciso.
+export const gagSingole = [
+  // festa
+  { chi: "buggy",  testo: "AURA", urlo: true, quando: ["giusta", "medaglia", "vittoria", "perfetto"] },
+  { chi: "buggy",  testo: "BOOOUM BOOUM BOOUM", urlo: true, quando: ["giusta", "medaglia", "vittoria", "perfetto"] },
+  { chi: "buggy",  testo: "E la prof di onlyfa*s BOOOUM BOOUM BOOUM", quando: ["giusta", "medaglia", "vittoria"] },
+  { chi: "buggy",  testo: "Baciamo la maglia", quando: ["medaglia", "vittoria", "perfetto"] },
+  // sfottò in qualsiasi momento
+  { chi: "buggy",  testo: "Rocks è la tua vita", quando: ["dashboard", "pausa"] },
+  { chi: "koni",   testo: "Gunko è la tua vita", quando: ["dashboard", "pausa"] },
+  { chi: "border", testo: "La cellula la cellula la cellula", faccia: "genius", quando: ["dashboard", "pausa", "giusta", "sbagliata"] },
+  // errori, in crescendo
+  { chi: "chi",    testo: "Iphone DIUO", quando: ["sbagliata"] },
+  { chi: "border", testo: "Ma tu stai Tutto T", quando: ["sbagliata"] },
+  { chi: "koni",   testo: "Ma tu sei proprio mr T", quando: [] },
+  { chi: "buggy",  testo: "MA allora tu sei proprio mr T", quando: [] },
+  { chi: "chi",    testo: "Ma falla finished", faccia: "angry", quando: ["sconfitta"] },
+  // Thomas si gasa troppo: lo sgonfiamo
+  { chi: "koni",   testo: "Ma chi è marlon oh?", quando: [] },
+  { chi: "border", testo: "Ma chi sei marlon oh?", quando: [] },
+  { chi: "chi",    testo: "Marlon? Stai all'apped !!", faccia: "angry", quando: [] },
+
+  { chi: "buggy",  testo: ahMo("hai fatto tutto giusto"), quando: ["giusta", "perfetto"] },
+  { chi: "border", testo: ahMo("l'hai presa al volo"), quando: ["giusta"] },
+  { chi: "chi",    testo: ahMo("chi ti ferma più"), quando: ["giusta", "vittoria"] },
+  { chi: "koni",   testo: ahMo("rispondi pure a occhi chiusi"), quando: ["giusta"] },
+  { chi: "border", testo: ahMo("questa non la sbagli più"), quando: ["giusta"] },
+  { chi: "koni",   testo: ahMo("la spieghi tu a me"), quando: ["giusta"] },
+  { chi: "buggy",  testo: ahMo("la ciurma vuole l'autografo"), quando: ["medaglia", "vittoria", "perfetto"] },
+  { chi: "buggy",  testo: ahMo("il cronometro ha paura di te"), quando: ["vittoria"] },
+  { chi: "border", testo: ahMo("il camice te lo stiro io"), quando: ["vittoria", "perfetto"] },
+  { chi: "chi",    testo: ahMo("mi devi due crocchette"), quando: ["vittoria"] },
+  { chi: "koni",   testo: ahMo("ci facciamo un pisolino da campioni"), quando: ["vittoria"] },
+
+  { chi: "border", testo: ahMo("hai sbagliato pure questa"), quando: ["sbagliata"] },
+  { chi: "chi",    testo: ahMo("le spari proprio a caso"), quando: ["sbagliata"] },
+  { chi: "koni",   testo: ahMo("mi tocca svegliarmi per spiegartela"), quando: ["sbagliata"] },
+  { chi: "buggy",  testo: ahMo("la sapeva pure il mio naso"), quando: ["sbagliata"] },
+  { chi: "chi",    testo: ahMo("chi glielo dice alla ciurma"), quando: ["sconfitta"] },
+  { chi: "border", testo: ahMo("lavi tu il ponte della nave"), quando: ["sconfitta"] },
+  { chi: "koni",   testo: ahMo("la rivincita la fai dopo il pisolino"), quando: ["sconfitta"] },
+];
+
+// Strisce a vignette. id = nome da passare a <Fumetto gag="..." />.
+export const gagStrisce = [
+  { id: "marlon", titolo: "Il caso Marlon", quando: ["perfetto"], vignette: [
+    { chi: "koni",   testo: "Ma chi è marlon oh?" },
+    { chi: "border", testo: "Ma chi sei marlon oh?" },
+    { chi: "chi",    testo: "Marlon? Stai all'apped !!", faccia: "angry" },
+  ] },
+  { id: "booum", titolo: "L'esplosione", quando: ["medaglia", "vittoria", "perfetto"], vignette: [
+    { chi: "buggy",  testo: "E la prof di onlyfa*s BOOOUM BOOUM BOOUM" },
+    { chi: "chi",    testo: "BOOOUM BOOUM BOOUM", urlo: true },
+    { chi: "koni",   testo: "AURA", urlo: true },
+  ] },
+  { id: "mr-t", titolo: "Sempre più T", quando: ["sconfitta"], vignette: [
+    { chi: "border", testo: "Ma tu stai Tutto T" },
+    { chi: "koni",   testo: "Ma tu sei proprio mr T" },
+    { chi: "buggy",  testo: "MA allora tu sei proprio mr T" },
+  ] },
+  { id: "vita", titolo: "Questione di fede", quando: ["dashboard"], vignette: [
+    { chi: "chi",    testo: "Rocks è la tua vita" },
+    { chi: "koni",   testo: "Gunko è la tua vita" },
+    { chi: "buggy",  testo: "Baciamo la maglia" },
+  ] },
+  { id: "cellula", titolo: "Ripasso di biologia", quando: ["dashboard"], vignette: [
+    { chi: "buggy",  testo: "Da dove ripartiamo?" },
+    { chi: "border", testo: "La cellula la cellula la cellula", faccia: "genius" },
+    { chi: "chi",    testo: "Ma falla finished", faccia: "angry" },
+  ] },
+];
+
+// Testi singoli di un personaggio in un certo momento.
+const testiDi = (chi, quando) =>
+  gagSingole.filter((g) => g.chi === chi && g.quando.includes(quando)).map((g) => g.testo);
 
 export const buggyMotivazionali = [
   "Un pazzo frate, sei già qui a salpare verso il camice ⚓",
@@ -65,6 +169,7 @@ export const buggyMotivazionali = [
   "Patternizzati le materie come un mazzo: ogni giorno una mossa",
   "Yohohoho! 15 minuti e poi godiamo, official",
   "La rotta per il camice parte adesso, capitano. E kamoooon! 🗺️",
+  ...testiDi("buggy", "dashboard"),
 ];
 
 // Buggy nella SFIDA lampo: hype pre-partita (schermata iniziale). Tema duello/combo.
@@ -100,6 +205,7 @@ export const buggySfidaWin = [
   "GOAT confermato. Ta ta ta, insomma una bestia 🐐",
   "E KAMOON! Sta sfida l'hai crepata tu 🔥",
   "Gode, capitano: questa ce la ricordiamo a lungo",
+  ...testiDi("buggy", "vittoria"),
 ];
 
 // Buggy a FINE SFIDA: bonario/consolazione quando va maluccio.
@@ -118,9 +224,81 @@ export const buggySfidaConsolazione = [
   "Niente faide con te stesso: la sfida torna, kamon!",
 ];
 
-// Pesca un elemento a caso da un array.
+// Memoria delle ultime gag viste, anche cambiando pagina: niente bis di fila.
+// Sta in sessionStorage, separata dai progressi. Ogni voce è l'elenco dei testi mostrati.
+const CHIAVE_ULTIME = "fumetti:ultime";
+const QUANTE = 6;
+let ultime = [];
+try { ultime = JSON.parse(sessionStorage.getItem(CHIAVE_ULTIME)) || []; } catch { /* server o storage bloccato */ }
+
+function pescaNuovo(lista, testi) {
+  const mai = (visti) => lista.filter((x) => !testi(x).some((t) => visti.includes(t)));
+  let scelte = mai(ultime.flat());
+  if (!scelte.length) scelte = mai(ultime.at(-1) ?? []);
+  if (!scelte.length) scelte = lista;
+  const scelta = scelte[Math.floor(Math.random() * scelte.length)];
+  if (scelta === undefined) return undefined;
+  ultime = [...ultime, testi(scelta)].slice(-QUANTE);
+  try { sessionStorage.setItem(CHIAVE_ULTIME, JSON.stringify(ultime)); } catch { /* come sopra */ }
+  return scelta;
+}
+
+// Pesca un elemento a caso da un array, evitando le ultime frasi viste.
 export function frasaRandom(arr) {
-  return arr[Math.floor(Math.random() * arr.length)];
+  return pescaNuovo(arr, (x) => [x]);
+}
+
+// Testi di una gag, singola o a striscia.
+export const testiGag = (gag) => gag.vignette ? gag.vignette.map((v) => v.testo) : [gag.testo];
+
+// Gag a caso per un momento. formato: "singola" | "striscia" | undefined (entrambe).
+export function gagRandom(quando, formato) {
+  const lista = [
+    ...(formato === "striscia" ? [] : gagSingole),
+    ...(formato === "singola" ? [] : gagStrisce),
+  ].filter((g) => g.quando.includes(quando));
+  return pescaNuovo(lista, testiGag);
+}
+
+// Pesca solo tra questi testi (o id di striscia).
+const traQueste = (...nomi) =>
+  pescaNuovo([...gagSingole, ...gagStrisce].filter((g) => nomi.includes(g.id ?? g.testo)), testiGag);
+
+// Ogni quanto parla la ciurma negli eventi frequenti (1 = sempre).
+const FREQUENZA = { giusta: 0.35, pausa: 0.12 };
+
+// Alternative alle gag fisse sugli errori.
+const testiErrore = gagSingole
+  .filter((g) => g.quando.includes("sbagliata") && !["Ma tu stai Tutto T", "Iphone DIUO"].includes(g.testo))
+  .map((g) => g.testo);
+
+const MARLON = ["Ma chi è marlon oh?", "Ma chi sei marlon oh?", "Marlon? Stai all'apped !!"];
+let ultimoMarlon;
+
+// La regia: quale gag per quale evento. Restituisce null quando è meglio tacere.
+// giuste / sbagliate = risposte di fila, contando quella appena data.
+export function reazione(evento, { giuste = 0, sbagliate = 0, perfetto, sempre } = {}) {
+  if (evento === "sbagliata") {
+    if (sbagliate === 2) return traQueste("Ma tu sei proprio mr T");
+    if (sbagliate === 3) return traQueste("MA allora tu sei proprio mr T");
+    if (sbagliate === 4) return traQueste("Ma falla finished");
+    // Primo errore, o dal quinto in poi: ogni tanto un "Ah mo..." sarcastico o la cellula.
+    const fisse = sbagliate > 4 ? ["Ma falla finished", "Iphone DIUO"] : ["Ma tu stai Tutto T", "Iphone DIUO"];
+    if (Math.random() < 0.65) return traQueste(...fisse);
+    return traQueste(...testiErrore);
+  }
+  if (evento === "giusta" || evento === "combo") {
+    if (giuste && giuste % 5 === 0) {      // ogni 5 di fila arriva Marlon, mai con la stessa battuta di prima
+      const gag = traQueste(...MARLON.filter((t) => t !== ultimoMarlon));
+      ultimoMarlon = gag.testo;
+      return gag;
+    }
+    if (evento === "combo") return gagRandom("giusta", "singola");
+  }
+  if (!sempre && Math.random() >= (FREQUENZA[evento] ?? 1)) return null;
+  if (evento === "vittoria" && perfetto) evento = "perfetto";
+  const formato = evento === "giusta" || evento === "pausa" ? "singola" : undefined;
+  return gagRandom(evento, formato) ?? null;
 }
 
 // I 3 cani di Thomas (file generati in /mascotte). slug = nome file senza estensione.

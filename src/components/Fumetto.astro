@@ -1,0 +1,52 @@
+---
+/* FUMETTO: balloon o striscia comica con Buggy e i 3 cani. Porta con sé il suo stile.
+
+   import Fumetto from '@/components/Fumetto.astro';
+
+   <Fumetto quando="dashboard" />                      gag a caso, cambia a ogni visita
+   <Fumetto quando="vittoria" formato="striscia" />    solo strisce ("singola" = solo balloon)
+   <Fumetto gag="marlon" />                            striscia fissa: marlon | booum | mr-t | vita | cellula
+   <Fumetto chi="koni" testo="Ma falla finished" />    balloon fisso: buggy | border | chi | koni
+   <Fumetto vuoto id="esito" />                        contenitore da riempire con scripts/fumetti.js
+
+   Momenti: dashboard | pausa | giusta | sbagliata | medaglia | vittoria | perfetto | sconfitta
+   Occupa la larghezza del contenitore. class, id e style passano al div esterno. */
+import { gagRandom, gagStrisce } from '../data/frasi-mascotte.js';
+import { CSS_FUMETTI, htmlFumetto } from '../scripts/fumetti.js';
+
+// Lo stile si stampa una volta per pagina (una Request = una pagina).
+const pagine: WeakSet<Request> = ((globalThis as any).__fumettiPagine ??= new WeakSet());
+const primo = !pagine.has(Astro.request);
+pagine.add(Astro.request);
+
+interface Props {
+  quando?: 'dashboard' | 'pausa' | 'giusta' | 'sbagliata' | 'medaglia' | 'vittoria' | 'perfetto' | 'sconfitta';
+  formato?: 'singola' | 'striscia';
+  gag?: string;
+  chi?: 'buggy' | 'border' | 'chi' | 'koni';
+  testo?: string;
+  urlo?: boolean;
+  vuoto?: boolean;
+  [attr: string]: any;
+}
+const { quando, formato, gag, chi = 'buggy', testo, urlo, vuoto, ...rest } = Astro.props;
+
+const scelta = vuoto ? null
+  : gag ? gagStrisce.find((g) => g.id === gag)
+  : testo ? { chi, testo, urlo }
+  : gagRandom(quando ?? 'dashboard', formato);
+if (scelta === undefined) throw new Error(`Fumetto: gag non trovata (${gag ?? quando})`);
+const casuale = !vuoto && !gag && !testo;
+---
+{primo && <style is:inline id="fumetti-css" set:html={CSS_FUMETTI}></style>}
+<div
+  {...rest}
+  role={vuoto ? 'status' : undefined}
+  data-fumetto-quando={casuale ? (quando ?? 'dashboard') : undefined}
+  data-fumetto-formato={casuale ? formato : undefined}
+  set:html={scelta ? htmlFumetto(scelta, quando) : ''}
+/>
+<script>
+  import { avviaFumetti } from '../scripts/fumetti.js';
+  avviaFumetti();
+</script>

@@ -54,10 +54,14 @@ export async function pull(uid) {
   return snap.exists() ? snap.data() : null;
 }
 
-// Sovrascrive progress/<uid> con `data` (che deve già essere lo stato FUSO/aggiornato).
-export async function push(uid, data) {
+// Aggiorna progress/<uid> in transazione: rilegge il documento e salva `build(remoto)`, che deve
+// restituire lo stato FUSO. Se un altro device scrive nel mezzo, Firestore ripete lettura e merge.
+export async function push(uid, build) {
   const c = await ensure();
   if (!c) return;
   const ref = c.mods.doc(c.db, 'progress', uid);
-  await c.mods.setDoc(ref, data);
+  await c.mods.runTransaction(c.db, async (tx) => {
+    const snap = await tx.get(ref);
+    tx.set(ref, build(snap.exists() ? snap.data() : null));
+  });
 }

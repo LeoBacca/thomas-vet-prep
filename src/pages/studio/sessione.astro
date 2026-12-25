@@ -1,5 +1,7 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import Mascotte from '@/components/Mascotte.astro';
+import Fumetto from '@/components/Fumetto.astro';
 import '@/styles/studio.css';
 const base = import.meta.env.BASE_URL;
 const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
@@ -8,10 +10,10 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
   <div class="studio fc-wrap">
     <div class="fc-top">
       <span class="fc-left">
-        <a href={u('studio/')} style="text-decoration:none">‹ Dashboard</a>
-        <span class="help" tabindex="0" aria-label="Come funziona">?
+        <a href={u('studio/')} class="fc-back">‹ Dashboard</a>
+        <span class="help" tabindex="0" role="button" aria-label="Come funziona">?
           <span class="help-bubble">
-            <b>📚 Studia oggi</b><br>
+            <b>Studia oggi</b><br>
             Trovi le card <b>da ripassare</b> (le sceglie l'algoritmo) più alcune card <b>nuove</b>.
             Rispondi e di' quanto è stata facile: l'app decide da sola quando rivederla.<br>
             ⚠️ Le card che <b>sbagli tornano subito</b>, più avanti nella stessa sessione, così le impari
@@ -20,45 +22,56 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
           </span>
         </span>
       </span>
-      <span id="progress">—</span>
-      <span>XP <b id="sessXp">0</b> · <span class="combo">🔥<span id="combo">0</span></span></span>
+      <span class="fc-stats"><span class="stat">XP <b id="sessXp">0</b></span><span class="stat combo">Combo <b id="combo">0</b></span></span>
     </div>
+    <div class="fc-prog" id="progRow"><div class="bar"><span id="progFill"></span></div><span id="progress">—</span></div>
 
-    <div id="empty" class="s-panel hidden" style="text-align:center">
-      <p style="font-size:1.3rem">🎉 Tutto ripassato per oggi!</p>
-      <p style="color:var(--muted,#666)">Non ci sono card dovute e hai già fatto le card nuove di oggi. Torna domani, oppure mettiti alla prova con una Sfida.</p>
-      <div class="s-tools" style="justify-content:center">
+    <div id="empty" class="s-panel s-summary hidden">
+      <h1 class="big">Missione compiuta</h1>
+      <Mascotte src="buggy-crew.png" alt="Buggy e la ciurma" class="sum-img" />
+      <p>Tutto ripassato per oggi!</p>
+      <p class="panel-sub">Non ci sono card dovute e hai già fatto le card nuove di oggi. Torna domani, oppure mettiti alla prova con una Sfida.</p>
+      <div class="s-tools center">
         <a class="btn" href={u('studio/')}>Dashboard</a>
-        <a class="btn primary" href={u('studio/sfida/')}>⚔️ Vai alla Sfida</a>
+        <a class="btn primary" href={u('studio/sfida/')}>Vai alla Sfida</a>
       </div>
     </div>
 
     <div id="player" class="hidden">
-      <div class="fc-card">
+      <div class="fc-card" id="card">
         <span class="fc-tagrow">
           <span class="fc-tag" id="cardTag"></span>
-          <span class="fc-quiz hidden" id="cardQuiz">📝 Argomento da quiz</span>
+          <span class="fc-quiz hidden" id="cardQuiz">Argomento da quiz</span>
         </span>
         <div class="fc-q" id="q"></div>
         <div class="fc-choices" id="choices"></div>
         <div class="fc-explain hidden" id="explain"></div>
       </div>
-      <div id="rateArea"></div>
-      <div class="toast" id="toast"></div>
       <!-- Sull'errore: la testa di uno dei cani di Thomas incoraggia (fumetto a comparsa) -->
-      <div class="dog-pop hidden" id="dogPop">
-        <img class="dog" id="dogPopImg" src="" alt="" width="64" height="64" />
-        <div class="comic-bubble" id="dogPopText"></div>
+      <div class="s-dog hidden" id="dogPop">
+        <img id="dogPopImg" alt="" width="84" height="84" />
+        <div class="say" id="dogPopText"></div>
+      </div>
+      <div class="fc-dock">
+        <div class="toast" id="toast" role="status"></div>
+        <div id="rateArea"></div>
       </div>
     </div>
 
     <div id="summary" class="s-panel s-summary hidden">
-      <p class="big">🏁 Sessione finita!</p>
-      <p><b id="sumDone">0</b> card · <b id="sumAcc">0%</b> giuste al primo colpo · <b id="sumXp">0</b> XP · combo max <b id="sumCombo">0</b></p>
-      <div id="sumAch" style="color:#a0780f;font-weight:600;margin:.5rem 0"></div>
-      <div class="s-tools" style="justify-content:center">
+      <h1 class="big">Sessione finita!</h1>
+      <Mascotte src="buggy-crew.png" alt="Buggy e la ciurma" class="sum-img" />
+      <div class="sum-grid">
+        <div><b id="sumDone">0</b><small>card</small></div>
+        <div><b id="sumAcc">0%</b><small>al primo colpo</small></div>
+        <div><b id="sumXp">0</b><small>XP</small></div>
+        <div><b id="sumCombo">0</b><small>combo max</small></div>
+      </div>
+      <div id="sumAch" class="s-badge"></div>
+      <Fumetto vuoto id="gagFine" class="s-gag" />
+      <div class="s-tools center">
         <a class="btn primary" href={u('studio/')}>Torna alla Dashboard</a>
-        <a class="btn" href={u('studio/sfida/')}>⚔️ Sfida</a>
+        <a class="btn" href={u('studio/sfida/')}>Sfida</a>
       </div>
     </div>
   </div>
@@ -69,36 +82,23 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
     import { applyReview } from '../../scripts/studio/game.js';
     import { buildQueue, CARDS_META, ripasso } from '../../scripts/studio/cards.js';
     import { isQuizTopic, quizTitle } from '../../data/quiz.js';
-    import { caneRandom, fraseCane } from '../../data/frasi-mascotte.js';
+    import { ACH_BY_ID } from '../../scripts/studio/achievements.js';
+    import { fumetto } from '../../scripts/fumetti.js';
+    import { ordineScelte, colpo, gagRisposta, gagPausa, chiudiGag, rianima, mostraCane, nascondiCane, contaSu } from './_fx.js';
 
     const $ = (id) => document.getElementById(id);
-    const state = load();
-
-    // --- Mascotte incoraggiamento sull'errore (testa di un cane a caso + fumetto) ---
-    const MBASE = import.meta.env.BASE_URL;
-    let dogShown = false;
-    function showDogEncouragement() {
-      if (dogShown) return; dogShown = true;          // una sola volta per card
-      const pop = $('dogPop'); if (!pop) return;
-      const dog = caneRandom();
-      const img = $('dogPopImg');
-      img.src = (MBASE + 'mascotte/' + dog.slug + '.png').replace(/\/{2,}/g, '/');
-      img.alt = dog.nome;
-      $('dogPopText').textContent = fraseCane(dog);
-      pop.classList.remove('hidden');
-      void pop.offsetWidth;                            // reflow per far partire la transizione
-      pop.classList.add('show');
-    }
+    let state = load();
 
     // Coda di oggi: card uniche (dovute + nuove). Ogni card viene "chiusa" UNA volta sola.
-    const queue = buildQueue(state);
-    const items = queue.map((card) => ({ card, fails: 0 }));   // fails = quante volte sbagliata oggi
-    const totalUnique = items.length;
+    let items = [];         // { card, fails }, fails = quante volte sbagliata oggi
+    let totalUnique = 0;
+    let touched = false;    // true dopo la prima risposta: da lì la coda non si rifà più
 
     const LEARN_GAP = 4;    // se la sbagli, ricompare ~4 card dopo (stessa sessione)
     const MAX_FAILS = 3;    // dopo 3 errori la lasciamo per domani (niente "allo sfinimento")
 
     let pos = 0;
+    let busy = false;       // true tra il voto e la card dopo: ignora i doppi tocchi
     let finalized = 0;      // card chiuse (uscite dalla sessione)
     const sess = { correctFirst: 0, xp: 0, maxCombo: 0, ach: [] };
 
@@ -113,35 +113,54 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
       return y === 1 ? '1 anno' : y + ' anni';
     }
 
-    if (!queue.length) { $('empty').classList.remove('hidden'); }
-    else { $('player').classList.remove('hidden'); renderCard(); }
+    function startSession() {
+      items = buildQueue(state).map((card) => ({ card, fails: 0 }));
+      totalUnique = items.length;
+      $('empty').classList.toggle('hidden', totalUnique > 0);
+      $('player').classList.toggle('hidden', !totalUnique);
+      $('progRow').classList.toggle('hidden', !totalUnique);
+      if (totalUnique) renderCard();
+    }
+    startSession();
+    // Il merge cloud arriva dopo l'apertura: riparti dai dati fusi (e, se non hai ancora
+    // risposto, da una coda senza le card già fatte sull'altro dispositivo).
+    window.addEventListener('prep:synced', () => { state = load(); if (!touched) startSession(); });
+
+    function nextCard() { renderCard(); gagPausa(items[pos].card.materia); }
 
     function renderCard() {
       const item = items[pos];
       const card = item.card;
-      $('progress').textContent = '✅ ' + finalized + '/' + totalUnique;
+      busy = false;
+      $('progress').textContent = finalized + '/' + totalUnique;
+      $('progFill').style.width = (finalized / totalUnique * 100) + '%';
+      const cardEl = $('card');
+      cardEl.className = 'fc-card mat-' + card.materia;
+      cardEl.querySelectorAll('.burst').forEach((x) => x.remove());
+      rianima(cardEl, 'deal');
       const tag = (card.materia || '').toUpperCase() + (card.tags && card.tags[0] ? ' · ' + card.tags[0] : '');
-      $('cardTag').textContent = item.fails > 0 ? '🔁 RIPASSO · ' + tag : tag;
+      $('cardTag').textContent = item.fails > 0 ? 'RIPASSO · ' + tag : tag;
       const quiz = $('cardQuiz');
       if (isQuizTopic(card.topicId)) { quiz.classList.remove('hidden'); quiz.title = quizTitle(card.topicId); }
       else quiz.classList.add('hidden');
       $('q').textContent = card.q;
       const explain = $('explain'); explain.className = 'fc-explain hidden';
       $('rateArea').innerHTML = ''; $('toast').textContent = '';
-      dogShown = false;
-      { const dp = $('dogPop'); if (dp) { dp.classList.remove('show'); dp.classList.add('hidden'); } }
+      nascondiCane($('dogPop'));
+      // la card nuova parte sempre dall'inizio, anche dopo una spiegazione lunga
+      if (cardEl.getBoundingClientRect().top < 0) $('player').scrollIntoView({ block: 'start' });
       const choices = $('choices'); choices.innerHTML = '';
 
       if (card.type === 'mc' || card.type === 'tf') {
-        card.choices.forEach((c, idx) => {
+        ordineScelte(card).forEach((idx) => {
           const b = document.createElement('button');
-          b.className = 'fc-choice'; b.textContent = c;
+          b.className = 'fc-choice'; b.textContent = card.choices[idx]; b.dataset.i = idx;
           b.addEventListener('click', () => answerChoice(card, idx, b));
           choices.appendChild(b);
         });
       } else { // open
         const b = document.createElement('button');
-        b.className = 'btn primary'; b.textContent = 'Mostra risposta';
+        b.className = 'btn primary fc-flip'; b.textContent = 'Mostra risposta';
         b.addEventListener('click', () => revealOpen(card));
         choices.appendChild(b);
       }
@@ -149,7 +168,8 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
 
     function answerChoice(card, idx, btn) {
       const isCorrect = idx === card.answer;
-      document.querySelectorAll('#choices .fc-choice').forEach((b, i) => {
+      document.querySelectorAll('#choices .fc-choice').forEach((b) => {
+        const i = Number(b.dataset.i);
         b.disabled = true;
         if (i === card.answer) b.classList.add('correct');
         else if (i === idx) b.classList.add('wrong');
@@ -160,11 +180,13 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
     function revealOpen(card) {
       $('choices').innerHTML = '';
       reveal(card, null, true);
+      rianima($('card'), 'flip');
     }
 
     function reveal(card, isCorrect, isOpen) {
+      touched = true;
       const explain = $('explain');
-      explain.className = 'fc-explain' + (isCorrect === false ? ' ko' : '');
+      explain.className = 'fc-explain' + (isCorrect === false ? ' ko' : isCorrect ? ' ok' : '');
       explain.innerHTML = '';
       if (isOpen && card.answer) {
         const ans = document.createElement('div');
@@ -173,7 +195,7 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
         explain.appendChild(ans);
         if (card.explain) {
           const ex = document.createElement('div');
-          ex.style.marginTop = '.5rem'; ex.style.color = 'var(--muted,#666)'; ex.style.fontSize = '.9rem';
+          ex.className = 'fc-more';
           ex.textContent = card.explain;
           explain.appendChild(ex);
         }
@@ -185,13 +207,15 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
       if (link) {
         const a = document.createElement('a');
         a.href = link.href;
-        if (isCorrect === false) { a.className = 'fc-ripasso'; a.textContent = '🔁 Meglio ripassare: ' + link.titolo; }
-        else { a.className = 'fc-ripasso soft'; a.textContent = '📖 Vai al concetto: ' + link.titolo; }
+        if (isCorrect === false) { a.className = 'fc-ripasso'; a.textContent = 'Meglio ripassare: ' + link.titolo; }
+        else { a.className = 'fc-ripasso soft'; a.textContent = 'Vai al concetto: ' + link.titolo; }
         explain.appendChild(document.createElement('br'));
         explain.appendChild(a);
       }
       explain.classList.remove('hidden');
-      if (isCorrect === false) showDogEncouragement();   // risposta multipla sbagliata
+      if (isCorrect !== null) colpo($('card'), isCorrect, isCorrect ? state.combo.current + 1 : 0);
+      if (isCorrect !== null) gagRisposta(isCorrect, card.materia);
+      if (isCorrect === false) mostraCane($('dogPop'));   // risposta multipla sbagliata
       buildRating(card, isCorrect, isOpen);
     }
 
@@ -205,8 +229,8 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
       if (isCorrect === false) {
         const willRetry = item.fails < MAX_FAILS;
         const b = document.createElement('button');
-        b.className = 'btn';
-        b.textContent = willRetry ? 'Continua → (la rivediamo tra poco)' : 'Continua →';
+        b.className = 'btn primary';
+        b.innerHTML = 'Continua →' + (willRetry ? '<small>la rivediamo tra poco</small>' : '');
         b.addEventListener('click', () => resolve(card, RATING.AGAIN));
         area.appendChild(b);
         return;
@@ -222,7 +246,7 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
         const b = document.createElement('button');
         b.className = cls;
         // "Di nuovo" non mostra un intervallo: la card torna OGGI (tra poco), non tra X giorni.
-        const sub = g === RATING.AGAIN ? '🔁 tra poco' : ivlLabel(pv[g]);
+        const sub = g === RATING.AGAIN ? 'tra poco' : ivlLabel(pv[g]);
         b.innerHTML = lbl + '<small>' + sub + '</small>';
         b.addEventListener('click', () => resolve(card, g));
         wrap.appendChild(b);
@@ -232,9 +256,13 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
 
     // Chiude o rimette in coda la card corrente.
     function resolve(card, grade) {
+      if (busy) return;
+      busy = true;
+      document.querySelectorAll('#rateArea button').forEach((b) => { b.disabled = true; });
       const item = items[pos];
       const failed = grade === RATING.AGAIN;
-      if (failed) { item.fails++; showDogEncouragement(); }   // copre anche le card aperte ("Di nuovo")
+      if (card.type === 'open') gagRisposta(!failed, card.materia);   // le altre l'hanno già raccontato
+      if (failed) { item.fails++; mostraCane($('dogPop')); }   // copre anche le card aperte ("Di nuovo")
 
       // --- LEARNING STEP: sbagliata e sotto il limite → torna tra poco, NON chiude la card ---
       if (failed && item.fails <= MAX_FAILS) {
@@ -249,13 +277,13 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
         sess.xp += eff;
         $('sessXp').textContent = sess.xp;
         $('combo').textContent = '0';
-        $('toast').textContent = '🔁 La rivediamo tra poco (oggi). +' + eff + ' XP per averci provato';
+        $('toast').textContent = 'La rivediamo tra poco (oggi). +' + eff + ' XP per averci provato';
 
         // reinserisci la stessa card più avanti nella sessione
         const at = Math.min(pos + LEARN_GAP, items.length);
         items.splice(at, 0, item);
         pos++;
-        setTimeout(() => { if (pos >= items.length) showSummary(); else renderCard(); }, 700);
+        setTimeout(() => { if (pos >= items.length) showSummary(); else nextCard(); }, 700);
         return;
       }
 
@@ -275,29 +303,38 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
 
       $('sessXp').textContent = sess.xp;
       $('combo').textContent = state.combo.current;
+      rianima($('sessXp'), 'bump');
+      if (res.correct) rianima($('combo'), 'bump');
       let msg = '+' + res.xpGained + ' XP';
       if (res.mult > 1) msg += ' (×' + res.mult.toFixed(2) + ' combo)';
-      if (res.leveledUp) msg += ' · ⬆️ LIVELLO ' + res.level + '!';
-      if (failed) msg = '📌 La rivedrai domani — ripassa il concetto qui sopra. ' + msg;
+      if (res.leveledUp) msg += ' · LIVELLO ' + res.level + '!';
+      if (failed) msg = 'La rivedrai domani — ripassa il concetto qui sopra. ' + msg;
       $('toast').textContent = msg;
       if (res.newAchievements.length) {
         const span = document.createElement('span'); span.className = 'ach';
-        span.textContent = '🎖️ Medaglia sbloccata!';
+        span.textContent = 'Medaglia: ' + res.newAchievements.map((id) => ACH_BY_ID[id].icon + ' ' + ACH_BY_ID[id].name).join(', ');
         $('toast').appendChild(span);
+        if (!failed) fumetto('medaglia');   // sull'errore resta la gag dell'errore
       }
 
       pos++;
-      setTimeout(() => { if (pos >= items.length) showSummary(); else renderCard(); }, res.newAchievements.length ? 900 : (failed ? 1100 : 350));
+      setTimeout(() => { if (pos >= items.length) showSummary(); else nextCard(); }, res.newAchievements.length ? 1600 : (failed ? 1100 : 450));
     }
 
     function showSummary() {
+      chiudiGag();
       $('player').classList.add('hidden');
       const s = $('summary'); s.classList.remove('hidden');
       $('sumDone').textContent = finalized;
       $('sumAcc').textContent = finalized ? Math.round(sess.correctFirst / finalized * 100) + '%' : '0%';
-      $('sumXp').textContent = sess.xp;
+      contaSu($('sumXp'), sess.xp);
+      $('progress').textContent = finalized + '/' + totalUnique;
+      $('progFill').style.width = '100%';
+      s.scrollIntoView({ block: 'nearest' });
+      // meno di metà al primo colpo = consolazione; perfetto solo se tutte al primo colpo
+      fumetto(sess.correctFirst < finalized / 2 ? 'sconfitta' : 'vittoria', { perfetto: sess.correctFirst === finalized, dove: '#gagFine' });
       $('sumCombo').textContent = sess.maxCombo;
-      if (sess.ach.length) $('sumAch').textContent = '🎖️ ' + sess.ach.length + ' nuova/e medaglia/e! Guardale nella Dashboard.';
+      if (sess.ach.length) $('sumAch').textContent = (sess.ach.length === 1 ? 'Nuova medaglia: ' : 'Nuove medaglie: ') + sess.ach.map((id) => ACH_BY_ID[id].icon + ' ' + ACH_BY_ID[id].name).join(', ');
     }
   </script>
 </BaseLayout>

@@ -1,5 +1,7 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import Mascotte from '@/components/Mascotte.astro';
+import Fumetto from '@/components/Fumetto.astro';
 import RelatedLinks from '@/components/RelatedLinks.astro';
 import { topics } from '@/data/all.js';
 import { isQuizTopic, quizTitle } from '@/data/quiz.js';
@@ -15,6 +17,7 @@ if (!t) throw new Error(`RisorsaLayout: id non trovato nell'indice -> ${id}`);
 const prev: any = t.prev ? topics.find((x: any) => x.id === t.prev) : null;
 const next: any = t.next ? topics.find((x: any) => x.id === t.next) : null;
 const stars = '★'.repeat(t.difficolta) + '☆'.repeat(3 - t.difficolta);
+const cane = ({ fisica: 'chi', biologia: 'border', chimica: 'koni' } as const)[t.materiaKey as 'fisica']!;
 const correlati = [...new Set([...(t.prereq || []), ...(t.correlati || [])])];
 ---
 <BaseLayout title={t.titolo}>
@@ -24,8 +27,14 @@ const correlati = [...new Set([...(t.prereq || []), ...(t.correlati || [])])];
     Unità {t.unita}
   </nav>
 
-  <h1>{t.titolo}</h1>
-  <p class="meta">Unità {t.unita} — {t.unitaTitolo} · Difficoltà <span class="stars">{stars}</span></p>
+  <header class="testata">
+    <div>
+      <span class="targa">Unità {t.unita}</span>
+      <h1>{t.titolo}</h1>
+      <p class="meta">{t.unitaTitolo} · Difficoltà <span class="stars" role="img" aria-label={`${t.difficolta} su 3`}>{stars}</span></p>
+    </div>
+    <Mascotte src={`dog-${cane}.png`} class="cane" loading="eager" decorative />
+  </header>
 
   {isQuizTopic(id) && (
     <p class="quiz-banner">
@@ -54,6 +63,8 @@ const correlati = [...new Set([...(t.prereq || []), ...(t.correlati || [])])];
       <span class="box"></span><span class="lbl">Segna come letto</span>
     </button>
   </div>
+
+  <Fumetto chi={cane} testo="Capito? Bene. Adesso le flashcard, sennò tra una settimana è evaporato tutto." style="margin-top:1.6rem" />
 
   <RelatedLinks ids={correlati} title="Concetti collegati" />
 

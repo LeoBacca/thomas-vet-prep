@@ -9,6 +9,8 @@
 //     reps  = numero ripassi                lapses = numero "Di nuovo" da card matura
 //     state = 'new' | 'review' | 'relearning'
 
+import { localDay } from './store.js';
+
 // Pesi di default FSRS-5 (19). Tarabili in futuro su dati reali.
 export const DEFAULT_W = [
   0.40255, 1.18385, 3.173, 15.69105, 7.1949, 0.5345, 1.4604, 0.0046, 1.54575,
@@ -93,7 +95,8 @@ export function review(prev, grade, opts = {}) {
       : nextRecallStability(w, prev.d, prev.s, r, grade);
   }
 
-  let ivl = intervalForStability(s, dr);
+  // "Di nuovo" = si rivede domani, come promette la sessione (prima una card matura spariva per giorni).
+  let ivl = grade === RATING.AGAIN ? 1 : intervalForStability(s, dr);
   if (opts.fuzz) ivl = applyFuzz(ivl, opts.rng);
 
   const due = new Date(new Date(now).getTime() + ivl * MS_DAY).toISOString();
@@ -124,7 +127,8 @@ function applyFuzz(ivl, rng = Math.random) {
   return Math.max(1, ivl + Math.round((rng() * 2 - 1) * delta));
 }
 
+// Conta il GIORNO, non l'ora: ripassata alle 21 con intervallo 1, domani è dovuta già dal mattino.
 export function isDue(state, now = new Date().toISOString()) {
   if (!state || !state.due) return true; // mai vista = da studiare
-  return new Date(state.due) <= new Date(now);
+  return localDay(new Date(state.due)) <= localDay(new Date(now));
 }

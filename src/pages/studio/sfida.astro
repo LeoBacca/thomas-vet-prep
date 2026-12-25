@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import Mascotte from '@/components/Mascotte.astro';
+import Fumetto from '@/components/Fumetto.astro';
 import '@/styles/studio.css';
 const base = import.meta.env.BASE_URL;
 const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
@@ -9,10 +10,10 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
   <div class="studio fc-wrap">
     <div class="fc-top">
       <span class="fc-left">
-        <a href={u('studio/')} style="text-decoration:none">‹ Dashboard</a>
-        <span class="help" tabindex="0" aria-label="Come funziona">?
+        <a href={u('studio/')} class="fc-back">‹ Dashboard</a>
+        <span class="help" tabindex="0" role="button" aria-label="Come funziona">?
           <span class="help-bubble">
-            <b>⚔️ Sfida lampo</b><br>
+            <b>Sfida lampo</b><br>
             10 domande a risposta multipla, a tempo, solo per divertirti e fare XP
             (<b>non cambia il ripasso</b> dello "Studia oggi"). Più rispondi veloce e di fila
             (combo), più punti.<br>
@@ -22,49 +23,53 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
         </span>
       </span>
       <span id="progress"></span>
-      <span class="score">⭐ <span id="score">0</span> · <span class="combo">🔥<span id="combo">0</span></span></span>
+      <span class="fc-stats"><span class="stat score">Punti <b id="score">0</b></span><span class="stat combo">Combo <b id="combo">0</b></span></span>
     </div>
 
-    <div id="intro" class="s-panel" style="text-align:center">
-      <div class="buggy-dash" style="justify-content:center">
-        <Mascotte src="buggy-bubble.png" alt="Buggy" class="buggy" loading="eager" />
-        <div class="speech-bubble" id="sfidaBuggyText">⚔️ Pronti alla sfida?</div>
+    <div id="intro" class="s-panel vs">
+      <h1>Sfida lampo</h1>
+      <div class="vs-buggy">
+        <Mascotte src="buggy-hero.png" alt="Buggy" class="vs-img" loading="eager" />
+        <div class="say" id="sfidaBuggyText">Pronti alla sfida?</div>
       </div>
-      <p style="font-size:1.4rem;margin:.2rem">⚔️ Sfida lampo</p>
-      <p style="color:var(--muted,#666)">10 domande a risposta multipla, a tempo. Più sei veloce e di fila, più punti! Non intacca il ripasso SRS: è solo per divertirsi e fare XP. Dopo ogni risposta il timer si ferma, così leggi con calma.</p>
-      <p style="margin:.6rem 0 .2rem">Materia:</p>
-      <select id="materia" class="btn" style="min-width:160px"></select>
-      <div style="margin-top:1rem"><button class="btn primary" id="startBtn" style="font-size:1.1rem">▶️ Inizia</button></div>
-      <p style="font-size:.85rem;color:var(--muted,#666);margin-top:1rem">Record: <b id="best">0</b> punti</p>
+      <p class="vs-copy">10 domande a risposta multipla, 15 secondi l'una. Più sei veloce e di fila, più punti. Non tocca il ripasso: serve a divertirti e a fare XP.</p>
+      <div class="vs-start">
+        <label for="materia">Materia</label>
+        <select id="materia" class="btn"></select>
+        <button class="btn primary big-btn" id="startBtn">Inizia</button>
+      </div>
+      <p class="vs-best">Record <b id="best">0</b> punti</p>
     </div>
 
     <div id="game" class="hidden">
-      <div class="timerbar"><span id="timer"></span></div>
-      <div class="fc-card">
-        <span class="fc-tag" id="cardTag"></span>
+      <div class="timerbar" id="timerbar"><span id="timer"></span></div>
+      <div class="fc-card" id="card">
+        <span class="fc-tagrow"><span class="fc-tag" id="cardTag"></span></span>
         <div class="fc-q" id="q"></div>
         <div class="fc-choices" id="choices"></div>
         <div class="fc-explain hidden" id="explain"></div>
       </div>
-      <div id="nextArea"></div>
       <!-- Sull'errore: la testa di uno dei cani di Thomas incoraggia (fumetto a comparsa) -->
-      <div class="dog-pop hidden" id="dogPop">
-        <img class="dog" id="dogPopImg" src="" alt="" width="64" height="64" />
-        <div class="comic-bubble" id="dogPopText"></div>
+      <div class="s-dog hidden" id="dogPop">
+        <img id="dogPopImg" alt="" width="84" height="84" />
+        <div class="say" id="dogPopText"></div>
       </div>
+      <div class="fc-dock"><div id="nextArea"></div></div>
     </div>
 
     <div id="end" class="s-panel s-summary hidden">
-      <p class="big" id="endScore">0</p>
+      <p class="end-lbl">Punteggio</p>
+      <h1 class="big" id="endScore">0</h1>
       <p id="endLine">—</p>
-      <div id="endBadge" style="color:#a0780f;font-weight:600;margin:.4rem 0"></div>
-      <div class="buggy-dash" style="justify-content:center;margin-top:.6rem">
-        <Mascotte src="buggy-bubble.png" alt="Buggy" class="buggy" loading="eager" />
-        <div class="speech-bubble" id="endBuggyText"></div>
+      <div id="endBadge" class="s-badge"></div>
+      <div class="end-buggy">
+        <Mascotte src="buggy-bubble.png" alt="Buggy" class="end-img" loading="eager" />
+        <div class="say" id="endBuggyText"></div>
       </div>
+      <Fumetto vuoto id="gagFine" class="s-gag" />
       <div id="endReport"></div>
-      <div class="s-tools" style="justify-content:center;margin-top:1rem">
-        <button class="btn primary" id="againBtn">🔁 Rigioca</button>
+      <div class="s-tools center">
+        <button class="btn primary" id="againBtn">Rigioca</button>
         <a class="btn" href={u('studio/')}>Dashboard</a>
       </div>
     </div>
@@ -74,7 +79,10 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
     import { load, save } from '../../scripts/studio/store.js';
     import { applyChallenge } from '../../scripts/studio/game.js';
     import { challengePool, CARDS_META, MATERIE, ALL_CARDS, ripasso } from '../../scripts/studio/cards.js';
-    import { buggySfida, buggySfidaWin, buggySfidaConsolazione, frasaRandom, caneRandom, fraseCane } from '../../data/frasi-mascotte.js';
+    import { ACH_BY_ID } from '../../scripts/studio/achievements.js';
+    import { buggySfida, buggySfidaWin, buggySfidaConsolazione, frasaRandom } from '../../data/frasi-mascotte.js';
+    import { fumetto } from '../../scripts/fumetti.js';
+    import { ordineScelte, colpo, gagRisposta, chiudiGag, rianima, mostraCane, nascondiCane, contaSu } from './_fx.js';
 
     const $ = (id) => document.getElementById(id);
     const TIME = 15; // secondi per RISPONDERE (poi il timer si ferma per leggere)
@@ -84,29 +92,11 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
     let toReview = [];   // argomenti sbagliati/scaduti -> report finale
     let timer = null, remaining = 0, answered = false;
 
-    // --- Mascotte: Buggy (intro/risultato) + cane sull'errore ---
-    const MBASE = import.meta.env.BASE_URL;
-    let dogShown = false;
-
     // Buggy hype nella schermata iniziale (cambia a ogni ritorno all'intro).
     function setSfidaBuggy() {
       const bt = $('sfidaBuggyText'); if (bt) bt.textContent = frasaRandom(buggySfida);
     }
     setSfidaBuggy();
-
-    // Sull'errore: testa di un cane a caso + fumetto nella sua voce (una volta per domanda).
-    function showDogEncouragement() {
-      if (dogShown) return; dogShown = true;
-      const pop = $('dogPop'); if (!pop) return;
-      const dog = caneRandom();
-      const img = $('dogPopImg');
-      img.src = (MBASE + 'mascotte/' + dog.slug + '.png').replace(/\/{2,}/g, '/');
-      img.alt = dog.nome;
-      $('dogPopText').textContent = fraseCane(dog);
-      pop.classList.remove('hidden');
-      void pop.offsetWidth;                            // reflow per far partire la transizione
-      pop.classList.add('show');
-    }
 
     // popola materie disponibili (solo quelle con card a risposta multipla)
     const have = new Set(ALL_CARDS.filter((c) => c.type === 'mc' || c.type === 'tf').map((c) => c.materia));
@@ -116,7 +106,7 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
     $('best').textContent = state.challenge.bestScore || 0;
 
     $('startBtn').addEventListener('click', start);
-    $('againBtn').addEventListener('click', () => { $('end').classList.add('hidden'); $('intro').classList.remove('hidden'); state = load(); $('best').textContent = state.challenge.bestScore || 0; setSfidaBuggy(); });
+    $('againBtn').addEventListener('click', () => { $('end').classList.add('hidden'); $('intro').classList.remove('hidden'); state = load(); $('best').textContent = state.challenge.bestScore || 0; $('progress').textContent = ''; $('score').textContent = '0'; $('combo').textContent = '0'; setSfidaBuggy(); });
 
     function start() {
       deck = challengePool(N, { materia: sel.value || null });
@@ -128,18 +118,22 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
 
     function renderCard() {
       answered = false;
-      dogShown = false;
-      const pop = $('dogPop'); if (pop) { pop.classList.remove('show'); pop.classList.add('hidden'); }
+      nascondiCane($('dogPop'));
       const card = deck[i];
+      const cardEl = $('card');
+      cardEl.className = 'fc-card mat-' + card.materia;
+      cardEl.querySelectorAll('.burst').forEach((x) => x.remove());
+      rianima(cardEl, 'deal');
+      if (cardEl.getBoundingClientRect().top < 0) $('game').scrollIntoView({ block: 'start' });
       $('progress').textContent = (i + 1) + '/' + deck.length;
       $('cardTag').textContent = (card.materia || '').toUpperCase();
       $('q').textContent = card.q;
       $('explain').className = 'fc-explain hidden';
       $('nextArea').innerHTML = '';
       const choices = $('choices'); choices.innerHTML = '';
-      card.choices.forEach((c, idx) => {
+      ordineScelte(card).forEach((idx) => {
         const b = document.createElement('button');
-        b.className = 'fc-choice'; b.textContent = c;
+        b.className = 'fc-choice'; b.textContent = card.choices[idx]; b.dataset.i = idx;
         b.addEventListener('click', () => answer(card, idx));
         choices.appendChild(b);
       });
@@ -150,11 +144,13 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
       remaining = TIME * 1000;
       $('timer').style.width = '100%';
       $('timer').classList.remove('paused');
+      $('timerbar').classList.remove('danger');
       const t0 = Date.now();
       clearInterval(timer);
       timer = setInterval(() => {
         if (answered) { clearInterval(timer); return; }
         remaining = TIME * 1000 - (Date.now() - t0);
+        $('timerbar').classList.toggle('danger', remaining <= 5000);
         if (remaining <= 0) { remaining = 0; $('timer').style.width = '0%'; answer(deck[i], -1); }
         else $('timer').style.width = (remaining / (TIME * 1000) * 100) + '%';
       }, 80);
@@ -164,10 +160,12 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
       if (answered) return;        // niente doppi click / timeout dopo risposta
       answered = true;
       clearInterval(timer);
+      $('timerbar').classList.remove('danger');
       $('timer').classList.add('paused');   // il timer si ferma: tempo libero per leggere
       const secsLeft = Math.max(0, remaining / 1000);
       const isCorrect = idx === card.answer;
-      document.querySelectorAll('#choices .fc-choice').forEach((b, k) => {
+      document.querySelectorAll('#choices .fc-choice').forEach((b) => {
+        const k = Number(b.dataset.i);
         b.disabled = true;
         if (k === card.answer) b.classList.add('correct');
         else if (k === idx) b.classList.add('wrong');
@@ -178,11 +176,11 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
         combo++; bestCombo = Math.max(bestCombo, combo); correctCount++;
         const pts = 100 + Math.round(secsLeft * 5) + combo * 10;
         score += pts;
-        explain.className = 'fc-explain';
-        explain.innerHTML = '✅ +' + pts + ' punti' + (combo > 1 ? '  (combo ×' + combo + ')' : '');
+        explain.className = 'fc-explain ok';
+        explain.innerHTML = '<b class="pts">+' + pts + ' punti' + (combo > 1 ? ' · combo ×' + combo : '') + '</b>';
         if (card.explain) {
           const ex = document.createElement('div');
-          ex.style.cssText = 'margin-top:.4rem;color:var(--muted,#666);font-size:.9rem';
+          ex.className = 'fc-more';
           ex.textContent = card.explain;
           explain.appendChild(ex);
         }
@@ -190,7 +188,7 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
         combo = 0;
         if (card.topicId && !toReview.includes(card.topicId)) toReview.push(card.topicId);
         explain.className = 'fc-explain ko';
-        explain.innerHTML = (idx === -1 ? '⏱️ <b>Tempo scaduto!</b> ' : '❌ ');
+        explain.innerHTML = (idx === -1 ? '<b>Tempo scaduto!</b> ' : '');
         explain.appendChild(document.createTextNode(card.explain || ''));
       }
 
@@ -200,44 +198,52 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
         const a = document.createElement('a');
         a.href = link.href;
         a.className = 'fc-ripasso' + (isCorrect ? ' soft' : '');
-        a.textContent = (isCorrect ? '📖 Vai al concetto: ' : '🔁 Meglio ripassare: ') + link.titolo;
+        a.textContent = (isCorrect ? 'Vai al concetto: ' : 'Meglio ripassare: ') + link.titolo;
         explain.appendChild(document.createElement('br'));
         explain.appendChild(a);
       }
 
       $('score').textContent = score; $('combo').textContent = combo;
 
-      if (!isCorrect) showDogEncouragement();   // un cane incoraggia (anche su timeout, idx === -1)
+      colpo($('card'), isCorrect, combo);
+      gagRisposta(isCorrect, card.materia);
+      rianima($('score'), 'bump');
+      if (!isCorrect) mostraCane($('dogPop'));   // un cane incoraggia (anche su timeout, idx === -1)
 
       // NIENTE auto-avanzamento: tasto "Continua" così c'è tutto il tempo di leggere.
       const nb = document.createElement('button');
-      nb.className = 'btn primary'; nb.style.marginTop = '.8rem';
+      nb.className = 'btn primary';
       nb.textContent = (i + 1 >= deck.length) ? 'Vedi risultato →' : 'Continua →';
       nb.addEventListener('click', () => { i++; if (i >= deck.length) finish(); else renderCard(); });
       $('nextArea').appendChild(nb);
     }
 
     function finish() {
+      chiudiGag();
       $('game').classList.add('hidden');
       const perfect = correctCount === deck.length;
+      state = load();   // riletto: un sync o un'altra scheda può averlo aggiornato durante la partita
       const prevBest = state.challenge.bestScore || 0;
       const res = applyChallenge(state, { score, total: deck.length, correct: correctCount, perfect, streak: bestCombo }, CARDS_META);
       save(state);
 
       $('end').classList.remove('hidden');
-      $('endScore').textContent = '⭐ ' + score;
+      contaSu($('endScore'), score);
+      $('end').scrollIntoView({ block: 'nearest' });
       $('endLine').textContent = correctCount + '/' + deck.length + ' giuste · combo max ' + bestCombo + ' · +' + res.xpGained + ' XP';
       const badges = [];
-      if (perfect) badges.push('💎 PERFETTO, nessun errore!');
-      if (score > prevBest) badges.push('🏆 Nuovo record!');
-      if (res.leveledUp) badges.push('⬆️ Livello ' + res.level + '!');
-      if (res.newAchievements.length) badges.push('🎖️ ' + res.newAchievements.length + ' nuova/e medaglia/e!');
-      $('endBadge').innerHTML = badges.join('<br>');
+      if (perfect) badges.push('Perfetto, nessun errore!');
+      if (score > prevBest) badges.push('Nuovo record!');
+      if (res.leveledUp) badges.push('Livello ' + res.level + '!');
+      if (res.newAchievements.length) badges.push(...res.newAchievements.map((id) => 'Medaglia: ' + ACH_BY_ID[id].icon + ' ' + ACH_BY_ID[id].name));
+      $('endBadge').innerHTML = badges.map((b) => '<span>' + b + '</span>').join('');
 
       // Buggy commenta il risultato: gasato se va bene, bonario se va maluccio.
-      const gasato = perfect || score > prevBest || correctCount >= Math.ceil(deck.length * 0.6);
+      // Un record con meno di metà giuste (es. la prima partita) non è una vittoria: resta il badge.
+      const gasato = correctCount >= deck.length * (score > prevBest ? 0.5 : 0.6);
       $('endBuggyText').textContent = frasaRandom(gasato ? buggySfidaWin : buggySfidaConsolazione);
 
+      fumetto(gasato ? 'vittoria' : 'sconfitta', { perfetto: perfect, dove: '#gagFine' });
       renderReport();
     }
 
@@ -245,12 +251,11 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
     function renderReport() {
       const box = $('endReport'); box.innerHTML = '';
       if (!toReview.length) {
-        box.innerHTML = '<p style="color:#2c6e34;font-weight:600;margin:.6rem 0">👏 Niente da ripassare: le hai prese tutte!</p>';
+        box.innerHTML = '<p class="all-ok">Niente da ripassare: le hai prese tutte!</p>';
         return;
       }
-      const h = document.createElement('p');
-      h.style.cssText = 'font-weight:700;margin:1rem 0 .4rem';
-      h.textContent = '📋 Da ripassare (' + toReview.length + '):';
+      const h = document.createElement('h2');
+      h.textContent = 'Da ripassare (' + toReview.length + ')';
       box.appendChild(h);
       const ul = document.createElement('div');
       ul.className = 'review-list';
@@ -259,7 +264,7 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
         if (!link) continue;
         const a = document.createElement('a');
         a.href = link.href; a.className = 'review-item';
-        a.textContent = '🔁 ' + link.titolo;
+        a.textContent = link.titolo;
         ul.appendChild(a);
       }
       box.appendChild(ul);

@@ -77,19 +77,19 @@ Re dipende dalla velocità del fluido, dalla densità, dalla viscosità e dalla 
 <Diagram caption="Portata e flusso in un tubo con sezione variabile" code={`flowchart LR
   A["Sezione larga<br/>A1 grande<br/>v1 piccola"] --> B["Strozzatura<br/>A2 piccola<br/>v2 grande"]
   B --> C["Sezione larga<br/>A3 grande<br/>v3 piccola"]
-  style A fill:#cce5ff,stroke:#3399ff
-  style B fill:#ffcccc,stroke:#ff4444
-  style C fill:#cce5ff,stroke:#3399ff`} />
+  class A info
+  class B ko
+  class C info`} />
 
 <Diagram caption="Confronto tra moto laminare e moto turbolento" code={`flowchart TB
-  A["Flusso di fluido"] --> B{"Velocita bassa?<br/>Re minore 2000"}
-  B -- "SI" --> C["Moto LAMINARE<br/>Strati paralleli<br/>Nessun vortice"]
+  A["Flusso di fluido"] --> B{"Velocità bassa?<br/>Re minore 2000"}
+  B -- "SÌ" --> C["Moto LAMINARE<br/>Strati paralleli<br/>Nessun vortice"]
   B -- "NO" --> D{"Re maggiore 4000?"}
-  D -- "SI" --> E["Moto TURBOLENTO<br/>Vortici e caos<br/>Dissipazione energia"]
+  D -- "SÌ" --> E["Moto TURBOLENTO<br/>Vortici e caos<br/>Dissipazione energia"]
   D -- "NO" --> F["Zona di transizione<br/>Regime instabile"]
-  style C fill:#ccffcc,stroke:#33aa33
-  style E fill:#ffcccc,stroke:#ff4444
-  style F fill:#ffffcc,stroke:#aaaa00`} />
+  class C ok
+  class E ko
+  class F warn`} />
 
 ## Guarda il video
 <YouTube id="AkO_mcBQbfg" title="Equazione di continuità, legge di Leonardo, fluidodinamica — La Fisica Che Ci Piace" />

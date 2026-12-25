@@ -1,10 +1,11 @@
 ---
-// Diagramma "disegnato a mano" (estetica Excalidraw) reso da testo Mermaid.
-// Uso in MDX:  <Diagram caption="..." code={`graph LR; A-->B`} />
-interface Props { code: string; caption?: string; }
-const { code, caption } = Astro.props;
+// Schema "disegnato a mano" reso da testo Mermaid (vedi src/scripts/diagrams.js).
+// Uso in MDX:  <Diagram caption="..." code={`flowchart LR\n A-->B`} />
+// `fisso`: non impilare in verticale sul telefono (quando sinistra/destra hanno un significato).
+interface Props { code: string; caption?: string; fisso?: boolean; }
+const { code, caption, fisso } = Astro.props;
 ---
 <figure class="diagram">
-  <pre class="mermaid">{code}</pre>
+  <pre class="mermaid" data-fisso={fisso}>{code}</pre>
   {caption && <figcaption>{caption}</figcaption>}
 </figure>

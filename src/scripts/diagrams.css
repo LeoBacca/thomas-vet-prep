@@ -1,0 +1,38 @@
+/* Schemi: caricato da diagrams.js, vale per <Diagram /> e per i pre.mermaid scritti a mano. */
+.schemi-in-corso pre.mermaid { visibility: hidden; max-height: 9rem; overflow: hidden; }
+.schemi-in-corso pre.mermaid::before { content: "Carico lo schema…"; visibility: visible; color: var(--muted); display: block; text-align: center; font-family: var(--font-body); }
+pre.mermaid { white-space: pre-wrap; text-align: left; }
+
+.schema { min-width: 0; }
+.schema-vista { overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 0.35rem; scrollbar-width: thin; }
+.schema-vista svg { display: block; margin-inline: auto; }
+.schema-vista:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+/* bordo tratteggiato a destra: fa capire che lo schema continua */
+.schema.scorre .schema-vista { border-inline: 2px dashed var(--border); }
+.schema-apri, .schema-barra button {
+  min-height: 44px;
+  padding: 0.4rem 1rem;
+  font: 700 0.9rem var(--font-body);
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.schema-apri { margin-top: 0.6rem; }
+.schema.scorre .schema-apri::before { content: "↔ Scorri o "; font-weight: 400; }
+.schema-apri:hover, .schema-barra button:hover { border-color: var(--gold); }
+
+.schema-zoom {
+  width: 100vw; height: 100dvh; max-width: none; max-height: none;
+  margin: 0; padding: 0; border: 0;
+  color: var(--ink); background: var(--surface);
+}
+.schema-zoom[open] { display: flex; flex-direction: column; }
+.schema-zoom::backdrop { background: var(--bg); }
+.schema-barra { display: flex; gap: 0.5rem; padding: 0.6rem; border-bottom: 1px solid var(--border); }
+.schema-barra [data-chiudi] { margin-left: auto; }
+.schema-tela { flex: 1; min-height: 0; overflow: auto; display: flex; padding: 1rem; }
+.schema-tela svg { flex: none; margin: auto; }
+/* le scritte sulle frecce coprono la linea che ci passa sotto */
+:is(.schema-vista, .schema-tela) :is(.edgeLabel, .edgeLabel p, .labelBkg) { background: var(--surface) !important; opacity: 1; }

@@ -61,9 +61,11 @@ export function recommendedNewPerDay(state) {
   const remaining = newCardsRemaining(state);
   const days = daysUntil(state.settings.targetDate);
   if (!days) {
-    return { perDay: Math.max(0, state.settings.newPerDay || 12), fromDate: false, remaining, days: null };
+    return { perDay: Math.max(0, state.settings.newPerDay ?? 12), fromDate: false, remaining, days: null };
   }
-  const perDay = Math.max(1, Math.ceil(remaining / days));
+  // La quota si calcola sulle card che restavano a INIZIO giornata: altrimenti cala mentre studi
+  // (100 card, 2 giorni: si fermava a 34 invece di 50) e alla data obiettivo ne restavano fuori.
+  const perDay = Math.ceil((remaining + countNewToday(state)) / days);
   return { perDay, fromDate: true, remaining, days };
 }
 

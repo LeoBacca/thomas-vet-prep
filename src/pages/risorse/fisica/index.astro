@@ -1,5 +1,7 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import Mascotte from '@/components/Mascotte.astro';
+import Fumetto from '@/components/Fumetto.astro';
 import index from '@/data/fisica-index.json';
 import { isQuizTopic, quizTitle } from '@/data/quiz.js';
 const base = import.meta.env.BASE_URL;
@@ -10,8 +12,18 @@ const stars = (d: number) => '★'.repeat(d) + '☆'.repeat(3 - d);
 ---
 <BaseLayout title="Fisica">
   <nav class="breadcrumb"><a href={u('risorse/')}>Risorse</a> › Fisica</nav>
-  <h1>🧲 Fisica</h1>
-  <p>Parti dall'Unità 1 e procedi in ordine. Ogni argomento ha spiegazione, diagramma e video.</p>
+  <header class="testata">
+    <div>
+      <span class="targa">{index.unita.length} unità</span>
+      <h1>Fisica</h1>
+      <p class="meta">Parti dall'Unità 1 e procedi in ordine. Ogni argomento ha spiegazione, schema e video.</p>
+      <div class="unitbar" data-unit-bar data-ids={index.topics.map((t: any) => t.id).join(',')}>
+        <div class="track"><div class="fill"></div></div>
+        <span class="lbl">0/{index.topics.length} letti</span>
+      </div>
+    </div>
+    <Mascotte src="dog-chi.png" class="cane" loading="eager" decorative />
+  </header>
 
   {index.unita.map((unit: any) => (
     <section>
@@ -41,4 +53,6 @@ const stars = (d: number) => '★'.repeat(d) + '☆'.repeat(3 - d);
       )}
     </section>
   ))}
+
+  <Fumetto chi="chi" testo="Settantatré argomenti? Io peso due chili e abbaio ai camion. Parti dal primo." style="margin-top:2.6rem" />
 </BaseLayout>

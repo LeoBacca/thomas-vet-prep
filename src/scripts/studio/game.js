@@ -58,6 +58,12 @@ export function computeMastery(state, cardsMeta) {
 
 const prevDay = (dayStr) => { const d = new Date(dayStr + 'T12:00:00'); d.setDate(d.getDate() - 1); return localDay(d); };
 
+// Streak da MOSTRARE: 0 se è scaduta (ultimo studio prima di ieri). Non modifica lo stato.
+export function currentStreak(state, today = localDay()) {
+  const { current, lastDay } = state.streak;
+  return lastDay && lastDay >= prevDay(today) ? current : 0;
+}
+
 // Applica un ripasso. Ritorna { xpGained, mult, correct, level, leveledUp, newAchievements, mastery }.
 export function applyReview(state, payload, cardsMeta) {
   const { cardId, grade, newCardState, isNew, now = new Date().toISOString() } = payload;
