@@ -68,6 +68,7 @@ const sezioni = [['tutorial/', 'Tutorial'], ['risorse/', 'Risorse'], ['studio/',
     <!-- Progressi (Letto / Video visto) + quiz interattivi — stato locale nel browser + sync cloud -->
     <script>
       import { engageSync, pushSoon } from '../scripts/studio/sync.js';
+      import { avviaLeggende, lezioneLetta } from '../scripts/leggende.js';
 
       const KEY = 'prep:progress';
       const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
@@ -106,15 +107,19 @@ const sezioni = [['tutorial/', 'Tutorial'], ['risorse/', 'Risorse'], ['studio/',
       document.addEventListener('click', (e) => {
         const btn = e.target.closest('[data-prog-toggle]');
         if (btn) {
-          setFlag(btn.dataset.id, btn.dataset.flag, !topic(btn.dataset.id)[btn.dataset.flag]);
+          const acceso = !topic(btn.dataset.id)[btn.dataset.flag];
+          setFlag(btn.dataset.id, btn.dataset.flag, acceso);
           refreshToggles(); refreshBars();
+          if (acceso && btn.dataset.flag === 'read') lezioneLetta();
           return;
         }
         const chk = e.target.closest('[data-prog-check]');
         if (chk) {
           e.preventDefault();
-          setFlag(chk.dataset.id, 'read', !topic(chk.dataset.id).read);
+          const letto = !topic(chk.dataset.id).read;
+          setFlag(chk.dataset.id, 'read', letto);
           refreshChecks(); refreshBars();
+          if (letto) lezioneLetta();
           return;
         }
         const opt = e.target.closest('.quiz .opt');
@@ -141,6 +146,7 @@ const sezioni = [['tutorial/', 'Tutorial'], ['risorse/', 'Risorse'], ['studio/',
       });
 
       refreshToggles(); refreshChecks(); refreshBars();
+      avviaLeggende();
 
       // Sync cloud: motore globale (no-op finché Firebase non è configurato / non sei loggato).
       // Quando il merge arriva, riallinea le spunte di questa pagina.

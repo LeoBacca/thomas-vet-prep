@@ -84,6 +84,7 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
     import { isQuizTopic, quizTitle } from '../../data/quiz.js';
     import { ACH_BY_ID } from '../../scripts/studio/achievements.js';
     import { fumetto } from '../../scripts/fumetti.js';
+    import { leggenda, perCarta } from '../../scripts/leggende.js';
     import { ordineScelte, colpo, gagRisposta, gagPausa, chiudiGag, rianima, mostraCane, nascondiCane, contaSu } from './_fx.js';
 
     const $ = (id) => document.getElementById(id);
@@ -215,6 +216,7 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
       explain.classList.remove('hidden');
       if (isCorrect !== null) colpo($('card'), isCorrect, isCorrect ? state.combo.current + 1 : 0);
       if (isCorrect !== null) gagRisposta(isCorrect, card.materia);
+      if (isCorrect) perCarta(card);
       if (isCorrect === false) mostraCane($('dogPop'));   // risposta multipla sbagliata
       buildRating(card, isCorrect, isOpen);
     }
@@ -261,7 +263,7 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
       document.querySelectorAll('#rateArea button').forEach((b) => { b.disabled = true; });
       const item = items[pos];
       const failed = grade === RATING.AGAIN;
-      if (card.type === 'open') gagRisposta(!failed, card.materia);   // le altre l'hanno già raccontato
+      if (card.type === 'open') { gagRisposta(!failed, card.materia); if (!failed) perCarta(card); }   // le altre l'hanno già raccontato
       if (failed) { item.fails++; mostraCane($('dogPop')); }   // copre anche le card aperte ("Di nuovo")
 
       // --- LEARNING STEP: sbagliata e sotto il limite → torna tra poco, NON chiude la card ---
@@ -316,6 +318,7 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
         $('toast').appendChild(span);
         if (!failed) fumetto('medaglia');   // sull'errore resta la gag dell'errore
       }
+      if (res.correct && state.combo.current === 23) leggenda('lebron', 'combo');
 
       pos++;
       setTimeout(() => { if (pos >= items.length) showSummary(); else nextCard(); }, res.newAchievements.length ? 1600 : (failed ? 1100 : 450));

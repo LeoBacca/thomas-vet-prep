@@ -1,0 +1,32 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+const base = import.meta.env.BASE_URL;
+const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
+---
+<BaseLayout title="Pagina non trovata">
+  <section class="persa">
+    <p class="persa-num" aria-hidden="true">404</p>
+    <h1>Qui non c'è niente</h1>
+    <p>La pagina che cercavi non esiste, o ha cambiato indirizzo.</p>
+    <p class="persa-vai">
+      <a class="cta oro" href={u('studio/')}>Torna a studiare</a>
+      <a class="cta notte" href={u('')}>Vai alla home</a>
+    </p>
+  </section>
+
+  <script>
+    import { leggenda } from '../scripts/leggende.js';
+    setTimeout(() => leggenda('norris', 'persa', { forza: true }), 1500);
+  </script>
+</BaseLayout>
+
+<style>
+  .persa { text-align: center; padding: 3rem 0 4rem; }
+  .persa-num {
+    margin: 0; font: italic 900 clamp(6rem, 30vw, 11rem)/.9 var(--font-display);
+    color: var(--gold); text-shadow: 5px 5px 0 var(--outline);
+  }
+  .persa h1 { margin: .5rem 0; }
+  .persa p { margin-inline: auto; }
+  .persa-vai { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 1.5rem; }
+</style>

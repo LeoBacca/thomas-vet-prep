@@ -82,6 +82,7 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
     import { ACH_BY_ID } from '../../scripts/studio/achievements.js';
     import { buggySfida, buggySfidaWin, buggySfidaConsolazione, frasaRandom } from '../../data/frasi-mascotte.js';
     import { fumetto } from '../../scripts/fumetti.js';
+    import { leggenda, perCarta } from '../../scripts/leggende.js';
     import { ordineScelte, colpo, gagRisposta, chiudiGag, rianima, mostraCane, nascondiCane, contaSu } from './_fx.js';
 
     const $ = (id) => document.getElementById(id);
@@ -207,6 +208,8 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
 
       colpo($('card'), isCorrect, combo);
       gagRisposta(isCorrect, card.materia);
+      // risposta giusta entro 2 secondi, oppure una card sugli animali selvatici
+      if (isCorrect && !(secsLeft >= TIME - 2 && leggenda('norris', 'lampo'))) perCarta(card);
       rianima($('score'), 'bump');
       if (!isCorrect) mostraCane($('dogPop'));   // un cane incoraggia (anche su timeout, idx === -1)
 
@@ -244,6 +247,7 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
       $('endBuggyText').textContent = frasaRandom(gasato ? buggySfidaWin : buggySfidaConsolazione);
 
       fumetto(gasato ? 'vittoria' : 'sconfitta', { perfetto: perfect, dove: '#gagFine' });
+      if (correctCount <= 2) leggenda('bud', 'batosta');
       renderReport();
     }
 

@@ -87,6 +87,7 @@ export function scoppiaFumetto(quando, { probabilita = 1, formato = 'singola', .
 }
 
 function scoppia(gag, momento) {
+  if (document.querySelector('.leg-pop.su')) return;   // una leggenda in scena ha la precedenza
   if (!pop) {
     pop = document.createElement('div');
     pop.className = 'fmt-pop';

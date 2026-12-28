@@ -120,6 +120,7 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
     import { CARDS_META, countDue, MATERIE, recommendedNewPerDay, daysUntil } from '../scripts/studio/cards.js';
     import { ACHIEVEMENTS, ACH_BY_ID } from '../scripts/studio/achievements.js';
     import { buggyMotivazionali, frasaRandom } from '../data/frasi-mascotte.js';
+    import { leggenda } from '../scripts/leggende.js';
     import { signInGoogle, signOutCloud, onUser, cloudConfigured } from '../scripts/studio/cloud.js';
 
     const $ = (id) => document.getElementById(id);
@@ -166,6 +167,7 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
       const streak = currentStreak(state);   // 0 se la fila è già spezzata
       $('streak').textContent = streak;
       $('streakBox').classList.toggle('off', streak === 0);
+      if (streak === 23) leggenda('lebron', 'streak');
 
       // dovute + nuove disponibili oggi (servono sia per la CTA che per l'obiettivo della barra)
       const { due, fresh } = countDue(state);
