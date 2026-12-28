@@ -32,3 +32,10 @@ SFONDO
                            zona scura in alto a sinistra per i titoli
 
 Le foto reali dei cani servono SOLO come reference: non vanno pubblicate nel sito.
+
+OSPITI A SORPRESA (generati, stesso stile sticker; compaiono solo ogni tanto)
+  leggenda-lebron.png      corona, maglia viola e oro col 23, pallone sul dito
+  leggenda-irwin.png       camicia kaki, piccolo coccodrillo in braccio, pollice su
+  leggenda-norris.png      cappello nero, kimono bianco, braccia conserte
+  leggenda-bud.png         pugno alzato, padella di fagioli
+  leggenda-piero.png       giacca e cravatta, dito alzato, atomo

@@ -58,6 +58,7 @@ const leggi = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; 
 const scrivi = (s) => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} };
 const oggi = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const urlSticker = (id) => (import.meta.env.BASE_URL + '/mascotte/leggenda-' + id + '.png').replace(/\/{2,}/g, '/');
 
 let pop, timer;
 const chiudi = () => { clearTimeout(timer); pop?.classList.remove('su'); };
@@ -75,7 +76,7 @@ export function leggenda(id, innesco, { forza = false } = {}) {
   s.viste[chiave] = oggi();
   s.trovate[id] ||= oggi();
   scrivi(s);
-  disegna(l, pick(frasi), ORDINE.filter((k) => s.trovate[k]).length);
+  disegna({ ...l, id }, pick(frasi), ORDINE.filter((k) => s.trovate[k]).length);
   return true;
 }
 
@@ -96,7 +97,11 @@ function disegna(l, testo, trovate) {
   }
   document.querySelector('.fmt-pop')?.classList.remove('su');   // la leggenda ha la precedenza sulla gag
   pop.textContent = '';
-  const icona = document.createElement('span'); icona.className = 'leg-icona'; icona.textContent = l.icona; icona.setAttribute('aria-hidden', 'true');
+  const icona = document.createElement('span'); icona.className = 'leg-icona'; icona.setAttribute('aria-hidden', 'true');
+  const img = document.createElement('img');
+  img.src = urlSticker(l.id); img.alt = ''; img.width = 96; img.height = 96; img.decoding = 'async';
+  img.onerror = () => { icona.classList.add('leg-emoji'); icona.textContent = l.icona; };   // senza sticker resta l'emoji
+  icona.append(img);
   const corpo = document.createElement('div'); corpo.className = 'leg-corpo';
   const targa = document.createElement('b'); targa.className = 'leg-targa'; targa.textContent = l.targa;
   const nome = document.createElement('strong'); nome.textContent = l.nome;
@@ -167,8 +172,10 @@ const CSS = `
   transition: transform var(--dur) var(--ease-pop), opacity var(--dur-fast), visibility 0s var(--dur);
 }
 .leg-pop.su { visibility: visible; opacity: 1; transform: translate(-50%, 0); transition-delay: 0s; }
-.leg-icona {
-  flex: none; display: grid; place-items: center; width: 64px; height: 64px; font-size: 2.25rem; line-height: 1;
+.leg-icona { flex: none; display: grid; place-items: center; width: 96px; }
+.leg-icona img { display: block; width: 96px; height: 96px; object-fit: contain; filter: drop-shadow(3px 3px 0 var(--outline)); }
+.leg-icona.leg-emoji {
+  width: 64px; height: 64px; font-size: 2.25rem; line-height: 1;
   background: var(--grad-gold); border: var(--stroke) solid var(--outline); border-radius: 50%; box-shadow: var(--shadow-sm);
 }
 .leg-corpo { min-width: 0; display: grid; gap: 2px; }

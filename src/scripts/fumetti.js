@@ -32,7 +32,33 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 // I BOOOUM dentro una frase normale risaltano col font da fumetto.
 const testoHtml = (s) => esc(s).replace(/BOO+UM(?: BOO+UM)*/g, '<b>$&</b>');
 
+/* OSPITI: ogni tanto una leggenda prende il posto di chi parla (solo balloon singoli,
+   solo lato client). Le facce stanno in /mascotte/leggenda-<nome>.png. */
+export const OSPITI = {
+  lebron: { nome: 'LeBron James', img: 'leggenda-lebron.png' },
+  irwin: { nome: 'Steve Irwin', img: 'leggenda-irwin.png' },
+  norris: { nome: 'Chuck Norris', img: 'leggenda-norris.png' },
+  bud: { nome: 'Bud Spencer', img: 'leggenda-bud.png' },
+  piero: { nome: 'Piero Angela', img: 'leggenda-piero.png' },
+};
+const QUANTO_SPESSO = 0.12;
+const SENZA_OSPITI = /onlyfa/i;          // battute che restano alla ciurma
+let ultimoOspite;
+export function conOspite(gag, caso = Math.random()) {
+  if (!gag || gag.vignette || OSPITI[gag.chi] || SENZA_OSPITI.test(gag.testo) || caso >= QUANTO_SPESSO) return gag;
+  const nomi = Object.keys(OSPITI).filter((k) => k !== ultimoOspite);
+  ultimoOspite = nomi[Math.floor(Math.random() * nomi.length)];
+  return { ...gag, chi: ultimoOspite, faccia: undefined };
+}
+
 function battuta({ chi, testo, urlo, faccia }, tag, momento) {
+  if (OSPITI[chi]) {
+    const o = OSPITI[chi];
+    return `<${tag} class="fmt-scena fmt-ospite">`
+      + `<p class="${urlo ? 'fmt-urlo' : 'fmt-balloon'}"><span>${testoHtml(testo)}</span></p>`
+      + `<span class="fmt-chi-e"><img class="fmt-faccia" src="${url(o.img)}" alt="${o.nome}" width="96" height="96" decoding="async"><b>${o.nome}</b></span>`
+      + `</${tag}>`;
+  }
   const p = personaggi[chi];
   const espressione = chi === 'buggy' ? '' : faccia ?? facce[momento]?.[chi];
   const base = url(p.img);
@@ -73,7 +99,7 @@ export function mostraFumetto(dove, quando, opzioni) {
 
 function riempi(el, gag, momento) {
   assicuraStile();
-  el.innerHTML = htmlFumetto(gag, momento);
+  el.innerHTML = htmlFumetto(conOspite(gag), momento);
 }
 
 /* Balloon a comparsa sopra la pagina. Si chiude da solo, con un tocco o con Esc. */
@@ -183,6 +209,21 @@ export const CSS_FUMETTI = `
 .fmt-singola .fmt-balloon::after { width: 13px; height: 16px; left: auto; right: calc(100% - 1px); top: calc(50% - 8px); }
 .fmt-singola .fmt-urlo { min-width: 200px; }
 .fmt-singola .fmt-urlo span { padding: 24px 40px; }
+
+/* ospite a sorpresa: faccia con il nome sotto */
+.fmt .fmt-chi-e { position: relative; flex: none; display: block; }
+.fmt .fmt-chi-e .fmt-faccia { width: 108px; height: 108px; }
+/* il nome sta sopra il bordo basso della faccia: l'ospite non occupa più spazio di un cane */
+.fmt .fmt-chi-e b {
+  position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%) rotate(-2deg);
+  padding: 0 7px; background: var(--surface-3); color: var(--gold-bright); border: 2px solid var(--outline);
+  font: italic 800 .75rem/1.35 var(--font-display); text-transform: uppercase; white-space: nowrap;
+}
+.fmt-pop .fmt-chi-e .fmt-faccia { width: 96px; height: 96px; }
+@media (max-width: 719px) {
+  body .fmt-pop .fmt-chi-e .fmt-faccia { width: 72px; height: 72px; }
+  body .fmt-pop .fmt-chi-e b { font-size: .6875rem; bottom: -4px; }
+}
 
 .fmt-pop {
   position: fixed; z-index: 60; top: calc(4.5rem + env(safe-area-inset-top)); left: 50%; width: min(360px, calc(100vw - 24px));
