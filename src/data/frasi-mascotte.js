@@ -5,6 +5,7 @@
 //   negli elenchi qui sotto, così ogni testo si scrive una volta sola.
 // - ahMo("...") : schema "Ah mo + qualsiasi cosa", sincero sulle risposte giuste, sarcastico sugli errori.
 // - buggyMotivazionali: Buggy accoglie Thomas in dashboard (incoraggiante/goliardico).
+// - gagStoriche: le frasi storiche di Buggy che escono anche nei fumetti a comparsa.
 // - cani[].frasi: ogni cane ha la SUA voce, dette sull'errore (per lo più incoraggianti,
 //   con qualche roast simpatico su Thomas tirando dentro il cast).
 
@@ -262,8 +263,22 @@ function pescaGag(tipo, lista) {
   return gag;
 }
 
+// Le frasi storiche di Buggy entrano anche nei fumetti: le motivazionali in pausa, in home e
+// in dashboard, quelle di vittoria sulle risposte giuste e sulle medaglie. Restano fuori quelle
+// che parlano della sfida e quelle troppo lunghe per il balloon a comparsa sul telefono.
+const LUNGHEZZA_MAX = 78;
+const storiche = (frasi, quando) => frasi
+  .filter((t) => t.length <= LUNGHEZZA_MAX && !/sfida|partita|record/i.test(t) && !gagSingole.some((g) => g.testo === t))
+  .map((testo) => ({ chi: "buggy", testo, quando }));
+const festeggia = storiche(buggySfidaWin, ["giusta", "medaglia"]);
+const incoraggia = storiche(buggyMotivazionali, ["pausa", "dashboard"]);
+export const gagStoriche = { giusta: festeggia, medaglia: festeggia, pausa: incoraggia, dashboard: incoraggia };
+const QUOTA_STORICHE = 0.4;   // quante volte su 10 parla una frase storica, dove ce ne sono
+
 // Gag a caso per un momento. formato: "singola" | "striscia" | undefined (entrambe).
 export function gagRandom(quando, formato) {
+  const vecchie = formato === "striscia" ? [] : gagStoriche[quando] ?? [];
+  if (vecchie.length && Math.random() < QUOTA_STORICHE) return pescaGag(quando, vecchie);
   const lista = [
     ...(formato === "striscia" ? [] : gagSingole),
     ...(formato === "singola" ? [] : gagStrisce),
