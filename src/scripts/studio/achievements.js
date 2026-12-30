@@ -45,6 +45,16 @@ export const ACHIEVEMENTS = [
 
   // 🐦‍🔥 Comeback
   { id: 'phoenix', tier: 'argento', icon: '🐦‍🔥', name: 'Fenice',            desc: 'Torna a studiare dopo aver perso una streak.', cat: 'Comeback', check: c => c.event.comeback === true },
+
+  // 🎯 Tattica (3 medaglie)
+  { id: 'rimonta', tier: 'argento', icon: '🔄', name: 'Testa dura',         desc: 'Recupera 5 card sbagliate con la Rimonta.',        cat: 'Tattica',  check: c => (c.state.stats?.comebacks || 0) >= 5 },
+  { id: 'sinergia', tier: 'oro', icon: '⚡', name: 'Sinergia totale',       desc: 'Infila Chimica, Fisica e Biologia nella stessa combo.', cat: 'Tattica', check: c => (c.state.stats?.synergies || 0) >= 1 },
+  { id: 'nervisaldi', tier: 'oro', icon: '💰', name: 'Nervi saldi',         desc: 'Incassa una serie da 4+ in Raddoppia o Incassa.',  cat: 'Tattica',  check: c => (c.state.challenge?.pushLuckBestCashout || 0) >= 4 },
+
+  // 🧠 Maestria (3 medaglie)
+  { id: 'senzaaiuti', tier: 'argento', icon: '🧠', name: 'Senza rete',      desc: 'Chiudi una sessione di 10+ card senza indizi.',    cat: 'Maestria', check: c => (c.state.stats?.cleanSessions || 0) >= 1 },
+  { id: 'flusso', tier: 'oro', icon: '🌊', name: 'Nel flusso',              desc: 'Attiva un Picco di potenza con 5 risposte pulite.', cat: 'Maestria', check: c => (c.state.stats?.powerSpikes || 0) >= 1 },
+  { id: 'bossunit', tier: 'platino', icon: '🏅', name: "Domatore d'unità",  desc: "Supera una Prova d'Esame d'Unità con almeno l'80%.", cat: 'Maestria', check: c => (c.state.challenge?.bossUnitsCleared?.length || 0) >= 1 },
 ];
 
 export const ACH_BY_ID = Object.fromEntries(ACHIEVEMENTS.map(a => [a.id, a]));

@@ -39,7 +39,7 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
       </a>
       <a class="s-cta alt" href={u('studio/sfida/')}>
         <span class="cta-t">Sfida</span>
-        <small>10 domande a tempo, con combo</small>
+        <small>Classica, Raddoppia o Incassa · anche senza timer</small>
         <span class="cta-go" aria-hidden="true">›</span>
       </a>
     </div>
@@ -89,7 +89,10 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
     </div>
 
     <div class="s-panel reveal">
-      <h2>Padronanza</h2>
+      <h2>Mappa delle competenze</h2>
+      <p class="panel-sub">Tocca una materia per vedere le singole unità, allenarne una mirata o sbloccare la <b>Prova d'Esame d'Unità</b>.</p>
+      <div class="kpi-strip" id="kpiStrip"></div>
+      <div id="nearMiss" class="nearmiss-list"></div>
       <div id="mastery"></div>
     </div>
 
@@ -117,7 +120,8 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
   <script>
     import { load, save, exportJSON, importJSON, reset, localDay } from '../scripts/studio/store.js';
     import { getLevel, computeMastery, evaluatePassive, currentStreak } from '../scripts/studio/game.js';
-    import { CARDS_META, countDue, MATERIE, recommendedNewPerDay, daysUntil } from '../scripts/studio/cards.js';
+    import { ALL_CARDS, CARDS_META, RISORSE_TOPICS, countDue, MATERIE, recommendedNewPerDay, daysUntil } from '../scripts/studio/cards.js';
+    import { computeCompetenceMap, findNearMissUnits, computeRealCompetenceKPI } from '../scripts/studio/mechanics.js';
     import { ACHIEVEMENTS, ACH_BY_ID } from '../scripts/studio/achievements.js';
     import { buggyMotivazionali, frasaRandom } from '../data/frasi-mascotte.js';
     import { leggenda } from '../scripts/leggende.js';
@@ -260,28 +264,102 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
       box.scrollLeft = box.scrollWidth;   // sul telefono si parte da oggi, non da 6 mesi fa
     }
 
+    const BASE = import.meta.env.BASE_URL;
+    const uUrl = (p) => (BASE + p).replace(/\/{2,}/g, '/');
+
     function renderMastery(state) {
       const box = $('mastery'); box.innerHTML = '';
+      const kpiBox = $('kpiStrip'); kpiBox.innerHTML = '';
+      const nearBox = $('nearMiss'); nearBox.innerHTML = '';
+
       const m = computeMastery(state, CARDS_META);
+      const units = computeCompetenceMap(state, ALL_CARDS, RISORSE_TOPICS);
+      const kpi = computeRealCompetenceKPI(state);
+      const bossCleared = (state.challenge?.bossUnitsCleared || []).length;
+      const bossTotal = units.filter((u) => u.examCount >= 3).length;
+
+      // KPI Competenza reale (Playbook p. 27)
+      const trendHtml = kpi.trendAcc != null && kpi.trendAcc !== 0
+        ? ' <em class="kpi-trend ' + (kpi.trendAcc > 0 ? 'up' : 'down') + '">' + (kpi.trendAcc > 0 ? '▲ +' : '▼ ') + kpi.trendAcc + '%</em>'
+        : '';
+      kpiBox.innerHTML =
+        '<div class="kpi-card"><b>' + (kpi.cleanAcc7 != null ? kpi.cleanAcc7 + '%' : '—') + trendHtml + '</b><small>accuratezza 7gg (senza aiuti)</small></div>' +
+        '<div class="kpi-card"><b>' + kpi.comebacksTotal + '</b><small>rimonte riuscite</small></div>' +
+        '<div class="kpi-card"><b>' + bossCleared + '/' + bossTotal + '</b><small>prove d\'unità superate</small></div>';
+
+      // #13 Ci sei quasi: mostra le unità realmente vicine a un traguardo
+      const near = findNearMissUnits(units);
+      for (const n of near) {
+        const mat = MATERIE.find((x) => x.key === n.unit.materia);
+        const isBoss = n.kind === 'boss_ready';
+        const href = isBoss
+          ? uUrl('studio/sfida/?mode=boss&materia=' + n.unit.materia + '&unita=' + n.unit.unita)
+          : uUrl('studio/sessione/?materia=' + n.unit.materia + '&unita=' + n.unit.unita);
+        const card = document.createElement('div');
+        card.className = 'nearmiss-card mat-' + n.unit.materia;
+        card.innerHTML =
+          '<div class="nm-info">' +
+            '<span class="nm-kicker">🎯 Ci sei quasi · ' + (mat ? mat.emoji + ' ' + mat.nome : n.unit.materia) + ' U' + n.unit.unita + '</span>' +
+            '<strong>' + n.unit.titolo + '</strong>' +
+            '<small>' + n.msg + '</small>' +
+          '</div>' +
+          '<a class="btn ' + (isBoss ? 'primary' : '') + ' nm-go" href="' + href + '">' + (isBoss ? '⚔️ Prova d\'Esame' : 'Allena →') + '</a>';
+        nearBox.appendChild(card);
+      }
+
       let any = false;
       for (const mat of MATERIE) {
         const e = m.byMateria[mat.key];
         if (!e || !e.total) continue;
         any = true;
         const pct = Math.round((e.mastered / e.total) * 100);
-        // barra "battle pass": riempimento differito (data-w, parte quando entra in vista),
-        // tacche milestone a 25/50/75 che si accendono quando superate, chip percentuale
         const ticks = [25, 50, 75].map(t =>
           '<i class="tick t' + t + (pct >= t ? ' hit' : '') + '" style="left:' + t + '%"></i>').join('');
-        const row = document.createElement('div');
-        row.className = 'mastery-item mat-' + mat.key;
-        row.innerHTML = '<span class="lbl">' + mat.emoji + ' ' + mat.nome + '</span>' +
+
+        const matUnits = units.filter((u) => u.materia === mat.key);
+        const det = document.createElement('details');
+        det.className = 'unit-drawer mat-' + mat.key;
+        const sum = document.createElement('summary');
+        sum.className = 'mastery-item mat-' + mat.key;
+        sum.innerHTML = '<span class="lbl">' + mat.emoji + ' ' + mat.nome + ' <i class="chev" aria-hidden="true">▾</i></span>' +
           '<div class="track-wrap"><div class="bar bp"><span data-w="' + pct + '%"></span></div>' + ticks + '</div>' +
           '<span class="num">' + e.mastered + '/' + e.total + ' <b class="pct-chip">' + pct + '%</b></span>';
-        box.appendChild(row);
+        det.appendChild(sum);
+
+        const list = document.createElement('div');
+        list.className = 'unit-list';
+        for (const u of matUnits) {
+          const drillUrl = uUrl('studio/sessione/?materia=' + u.materia + '&unita=' + u.unita);
+          const bossUrl = uUrl('studio/sfida/?mode=boss&materia=' + u.materia + '&unita=' + u.unita);
+          const bossAction = u.bossCleared
+            ? '<a class="u-btn boss done" href="' + bossUrl + '">🏅 Prova superata</a>'
+            : u.bossUnlocked
+              ? '<a class="u-btn boss ready" href="' + bossUrl + '">⚔️ Prova d\'Esame</a>'
+              : '<span class="u-btn boss locked" title="Vedi almeno il 50% delle card dell\'unità per sbloccare">🔒 Prova (' + u.seen + '/' + u.bossNeedSeen + ')</span>';
+
+          const row = document.createElement('div');
+          row.className = 'unit-row stage-' + u.stage;
+          row.innerHTML =
+            '<div class="u-head">' +
+              '<span class="u-num">U' + u.unita + '</span>' +
+              '<span class="u-title">' + u.titolo + '</span>' +
+              '<span class="u-stage">' + u.stageLabel + '</span>' +
+            '</div>' +
+            '<div class="u-meta">' +
+              '<span>Viste <b>' + u.seen + '/' + u.total + '</b></span>' +
+              '<span>Consolidate <b>' + u.consolidated + '</b></span>' +
+              '<span>Padroneggiate <b>' + u.mastered + '</b></span>' +
+            '</div>' +
+            '<div class="u-actions">' +
+              '<a class="u-btn drill" href="' + drillUrl + '">Allena unità →</a>' +
+              bossAction +
+            '</div>';
+          list.appendChild(row);
+        }
+        det.appendChild(list);
+        box.appendChild(det);
       }
       if (!any) box.innerHTML = '<p class="panel-sub">Studia qualche card per vedere qui i progressi di padronanza.</p>';
-      // se il pannello è già stato rivelato (re-render dopo un sync), riempi subito
       const panel = box.closest('.reveal');
       if (!panel || panel.classList.contains('in')) fillBars(box);
     }

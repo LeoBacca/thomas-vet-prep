@@ -14,17 +14,39 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
         <span class="help" tabindex="0" role="button" aria-label="Come funziona">?
           <span class="help-bubble">
             <b>Studia oggi</b><br>
-            Trovi le card <b>da ripassare</b> (le sceglie l'algoritmo) più alcune card <b>nuove</b>.
-            Rispondi e di' quanto è stata facile: l'app decide da sola quando rivederla.<br>
-            ⚠️ Le card che <b>sbagli tornano subito</b>, più avanti nella stessa sessione, così le impari
-            bene <b>oggi</b> (non aspetti domani). Se dopo qualche tentativo proprio non viene, la lasciamo
-            per domani e ti segniamo il concetto da ripassare.
+            Scegli il percorso del giorno (Onda calibrata, Sprint o Recupero). Le card vengono
+            alternate a onde per evitare fatica.<br>
+            🐾 <b>Indizi graduati</b>: se ti blocchi, chiedi aiuto alla squadra (elimina distrattori o mostra la bussola del concetto) — il voto resta onesto.<br>
+            🔄 <b>Rimonta</b>: le card sbagliate tornano tra poco nella stessa sessione, con una bussola automatica se serve.
           </span>
         </span>
       </span>
-      <span class="fc-stats"><span class="stat">XP <b id="sessXp">0</b></span><span class="stat combo">Combo <b id="combo">0</b></span></span>
+      <span class="fc-stats">
+        <span class="stat">XP <b id="sessXp">0</b></span>
+        <span class="stat combo">Combo <b id="combo">0</b><em class="combo-tier hidden" id="comboTier"></em></span>
+      </span>
     </div>
-    <div class="fc-prog" id="progRow"><div class="bar"><span id="progFill"></span></div><span id="progress">—</span></div>
+
+    <!-- Barra di ritmo: sinergia materie + picco di potenza (Flusso) -->
+    <div class="fc-meters hidden" id="metersRow">
+      <div class="syn-meter" id="synMeter" title="Infila Chimica, Fisica e Biologia di fila senza errori per +15 XP">
+        <span class="meter-lbl">Sinergia</span>
+        <span class="syn-pip" data-m="chimica" aria-label="Chimica">⚗️</span>
+        <span class="syn-pip" data-m="fisica" aria-label="Fisica">🧲</span>
+        <span class="syn-pip" data-m="biologia" aria-label="Biologia">🧬</span>
+      </div>
+      <div class="spike-pill hidden" id="spikePill" role="status"></div>
+    </div>
+
+    <div class="fc-prog hidden" id="progRow"><div class="bar"><span id="progFill"></span></div><span id="progress">—</span></div>
+
+    <!-- #05 SCEGLINE UNO SU TRE (Draft pre-sessione) -->
+    <div id="draft" class="s-panel draft-panel hidden">
+      <p class="kicker">Scegli il percorso di oggi</p>
+      <h1 class="draft-title">Come vuoi studiare?</h1>
+      <p class="panel-sub" id="draftSub">Tre opzioni reali in base al tuo tempo ed energia. Puoi fermarti quando vuoi: ogni card viene salvata subito.</p>
+      <div class="draft-grid" id="draftGrid"></div>
+    </div>
 
     <div id="empty" class="s-panel s-summary hidden">
       <h1 class="big">Missione compiuta</h1>
@@ -37,14 +59,31 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
       </div>
     </div>
 
+    <!-- #18 TENSIONE E RILASCIO: micro-checkpoint di respiro ogni 10 card -->
+    <div id="breather" class="s-panel breather-panel hidden">
+      <p class="kicker">Pausa di respiro</p>
+      <h2 id="breatherTitle">Ottimo ritmo!</h2>
+      <p class="panel-sub" id="breatherText">I tuoi progressi sono già salvati. Prendi un respiro o fermati qui senza perdere nulla.</p>
+      <div class="s-tools center">
+        <button class="btn primary" id="breatherContinue">Continua la sessione →</button>
+        <button class="btn" id="breatherStop">Chiudi qui (salvato)</button>
+      </div>
+    </div>
+
     <div id="player" class="hidden">
       <div class="fc-card" id="card">
-        <span class="fc-tagrow">
+        <span class="fc-tagrow" id="tagRow">
           <span class="fc-tag" id="cardTag"></span>
           <span class="fc-quiz hidden" id="cardQuiz">Argomento da quiz</span>
+          <span id="telegraphSlot" class="telegraph-slot"></span>
         </span>
         <div class="fc-q" id="q"></div>
+        <!-- Scaffolding / Indizi graduati -->
+        <div id="hintBox" class="hint-box hidden"></div>
         <div class="fc-choices" id="choices"></div>
+        <div id="hintActions" class="hint-actions hidden">
+          <button type="button" class="btn-hint" id="hintBtn">🐾 Chiedi un indizio (1/2)</button>
+        </div>
         <div class="fc-explain hidden" id="explain"></div>
       </div>
       <!-- Sull'errore: la testa di uno dei cani di Thomas incoraggia (fumetto a comparsa) -->
@@ -59,16 +98,33 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
     </div>
 
     <div id="summary" class="s-panel s-summary hidden">
-      <h1 class="big">Sessione finita!</h1>
+      <h1 class="big" id="sumTitle">Sessione finita!</h1>
       <Mascotte src="buggy-crew.png" alt="Buggy e la ciurma" class="sum-img" />
       <div class="sum-grid">
-        <div><b id="sumDone">0</b><small>card</small></div>
-        <div><b id="sumAcc">0%</b><small>al primo colpo</small></div>
+        <div><b id="sumDone">0</b><small>card chiuse</small></div>
+        <div><b id="sumAcc">0%</b><small id="sumAccLbl">al primo colpo</small></div>
         <div><b id="sumXp">0</b><small>XP</small></div>
         <div><b id="sumCombo">0</b><small>combo max</small></div>
       </div>
+      <!-- #16 Gareggia con te stesso + #13 Ci sei quasi + Log Sinergia/Rimonta -->
+      <div id="sumInsights" class="sum-insights"></div>
       <div id="sumAch" class="s-badge"></div>
       <Fumetto vuoto id="gagFine" class="s-gag" />
+
+      <!-- #14 Riprova istantanea sugli errori della sessione -->
+      <div id="quickRetryBox" class="quick-retry-box hidden">
+        <button class="btn primary" id="quickRetryBtn">🔄 Ripassa subito le card difficili</button>
+        <small>Pratica rapida senza alterare le scadenze di domani.</small>
+      </div>
+
+      <!-- #15 Ricompensa a sorpresa (facoltativa, zero FOMO) -->
+      <div id="bonusBox" class="bonus-box hidden">
+        <p class="kicker">Scelta bonus facoltativa · +25 XP</p>
+        <h3>Baule di Buggy</h3>
+        <p class="panel-sub">Hai voglia di 3 domande extra? Scegli una sorpresa, oppure torna pure alla Dashboard senza perdere nulla.</p>
+        <div class="bonus-grid" id="bonusGrid"></div>
+      </div>
+
       <div class="s-tools center">
         <a class="btn primary" href={u('studio/')}>Torna alla Dashboard</a>
         <a class="btn" href={u('studio/sfida/')}>Sfida</a>
@@ -79,8 +135,13 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
   <script>
     import { load, save, localDay } from '../../scripts/studio/store.js';
     import { review as fsrsReview, previewIntervals, RATING } from '../../scripts/studio/fsrs.js';
-    import { applyReview } from '../../scripts/studio/game.js';
-    import { buildQueue, CARDS_META, ripasso } from '../../scripts/studio/cards.js';
+    import { applyReview, applySessionComplete, applyBonusReward, getLevel } from '../../scripts/studio/game.js';
+    import { buildQueue, unitQueue, CARDS_META, ALL_CARDS, ripasso, topicInfo } from '../../scripts/studio/cards.js';
+    import {
+      PARAMS, buildSessionOptions, orderWithPacing, isBreatherPoint, getComboTier,
+      createSynergyTracker, stepSynergy, createPowerSpike, stepPowerSpike,
+      computeCardHint, getCardTelegraph, computeRealCompetenceKPI, buildBonusChoices,
+    } from '../../scripts/studio/mechanics.js';
     import { isQuizTopic, quizTitle } from '../../data/quiz.js';
     import { ACH_BY_ID } from '../../scripts/studio/achievements.js';
     import { fumetto } from '../../scripts/fumetti.js';
@@ -90,20 +151,44 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
     const $ = (id) => document.getElementById(id);
     let state = load();
 
-    // Coda di oggi: card uniche (dovute + nuove). Ogni card viene "chiusa" UNA volta sola.
-    let items = [];         // { card, fails }, fails = quante volte sbagliata oggi
-    let totalUnique = 0;
-    let touched = false;    // true dopo la prima risposta: da lì la coda non si rifà più
+    // Parametri URL opzionali dalla Mappa delle Competenze (?materia=biologia&unita=1)
+    const params = new URLSearchParams(window.location.search);
+    const urlMateria = params.get('materia') || '';
+    const urlUnita = params.get('unita') || '';
 
-    const LEARN_GAP = 4;    // se la sbagli, ricompare ~4 card dopo (stessa sessione)
-    const MAX_FAILS = 3;    // dopo 3 errori la lasciamo per domani (niente "allo sfinimento")
+    let items = [];         // { card, fails, hintLevel, usedHint }
+    let totalUnique = 0;
+    let touched = false;
+    let practiceOnly = false; // true per micro-drill "Riprova errori" o "Scelta bonus" (non tocca FSRS)
+    let bonusMode = false;
+
+    const LEARN_GAP = 4;
+    const MAX_FAILS = 3;
 
     let pos = 0;
-    let busy = false;       // true tra il voto e la card dopo: ignora i doppi tocchi
-    let finalized = 0;      // card chiuse (uscite dalla sessione)
-    const sess = { correctFirst: 0, xp: 0, maxCombo: 0, ach: [] };
+    let busy = false;
+    let finalized = 0;
+    let breatherShownAt = -1;
+    let synergy = createSynergyTracker();
+    let spike = createPowerSpike();
+    let sess = freshSess();
 
-    // Etichetta intervallo in italiano CHIARO (niente "1m" che sembra 1 minuto).
+    function freshSess() {
+      return {
+        correctFirst: 0,
+        cleanFirst: 0,
+        hintsUsed: 0,
+        comebacks: 0,
+        synergies: 0,
+        spikes: 0,
+        xp: 0,
+        maxCombo: 0,
+        ach: [],
+        missedCards: [],
+        baselineAcc7: computeRealCompetenceKPI(state).acc7,
+      };
+    }
+
     function ivlLabel(d) {
       d = Math.max(1, Math.round(d));
       if (d === 1) return '1 giorno';
@@ -114,44 +199,178 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
       return y === 1 ? '1 anno' : y + ' anni';
     }
 
-    function startSession() {
-      items = buildQueue(state).map((card) => ({ card, fails: 0 }));
-      totalUnique = items.length;
-      $('empty').classList.toggle('hidden', totalUnique > 0);
-      $('player').classList.toggle('hidden', !totalUnique);
-      $('progRow').classList.toggle('hidden', !totalUnique);
-      if (totalUnique) renderCard();
+    function hideAllViews() {
+      for (const id of ['draft', 'empty', 'breather', 'player', 'summary']) $(id).classList.add('hidden');
     }
-    startSession();
-    // Il merge cloud arriva dopo l'apertura: riparti dai dati fusi (e, se non hai ancora
-    // risposto, da una coda senza le card già fatte sull'altro dispositivo).
-    window.addEventListener('prep:synced', () => { state = load(); if (!touched) startSession(); });
 
-    function nextCard() { renderCard(); gagPausa(items[pos].card.materia); }
+    function initPage() {
+      if (urlMateria && urlUnita) {
+        const uCards = orderWithPacing(unitQueue(state, urlMateria, urlUnita, 15), state);
+        if (!uCards.length) { hideAllViews(); $('empty').classList.remove('hidden'); return; }
+        launchQueue(uCards, { label: urlMateria.toUpperCase() + ' · Unità ' + urlUnita });
+        return;
+      }
+
+      const dueQueue = buildQueue(state);
+      if (!dueQueue.length) {
+        hideAllViews();
+        $('progRow').classList.add('hidden');
+        $('metersRow').classList.add('hidden');
+        $('empty').classList.remove('hidden');
+        return;
+      }
+
+      // Se ci sono pochissime card (<= 4), parti direttamente senza schermata di scelta
+      if (dueQueue.length <= 4) {
+        launchQueue(orderWithPacing(dueQueue, state));
+        return;
+      }
+
+      renderDraft(dueQueue);
+    }
+
+    // #05 Scegline uno su tre
+    function renderDraft(dueQueue) {
+      hideAllViews();
+      $('progRow').classList.add('hidden');
+      $('metersRow').classList.add('hidden');
+      const options = buildSessionOptions(dueQueue, ALL_CARDS, state);
+      const grid = $('draftGrid');
+      grid.innerHTML = '';
+      for (const opt of options) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'draft-card' + (opt.recommended ? ' rec' : '');
+        btn.innerHTML =
+          '<span class="draft-head"><span class="draft-ic">' + opt.icon + '</span><span class="draft-badge">' + opt.badge + '</span></span>' +
+          '<strong>' + opt.title + '</strong>' +
+          '<p>' + opt.desc + '</p>' +
+          '<span class="draft-meta"><b>' + opt.count + ' card</b> · ~' + opt.estMin + ' min</span>' +
+          '<span class="draft-trade">' + opt.tradeoff + '</span>';
+        btn.addEventListener('click', () => launchQueue(opt.cards));
+        grid.appendChild(btn);
+      }
+      $('draft').classList.remove('hidden');
+    }
+
+    function launchQueue(cards, opts = {}) {
+      practiceOnly = !!opts.practiceOnly;
+      bonusMode = !!opts.bonusMode;
+      items = cards.map((card) => ({ card, fails: 0, hintLevel: 0, usedHint: false, eliminated: [] }));
+      totalUnique = items.length;
+      pos = 0;
+      finalized = 0;
+      breatherShownAt = -1;
+      synergy = createSynergyTracker();
+      spike = createPowerSpike();
+      sess = freshSess();
+      $('sessXp').textContent = '0';
+      $('combo').textContent = String(practiceOnly ? 0 : state.combo.current);
+      hideAllViews();
+      $('player').classList.remove('hidden');
+      $('progRow').classList.remove('hidden');
+      $('metersRow').classList.toggle('hidden', practiceOnly);
+      updateMeters();
+      renderCard();
+    }
+
+    initPage();
+    window.addEventListener('prep:synced', () => { state = load(); if (!touched) initPage(); });
+
+    function updateMeters() {
+      const cVal = practiceOnly ? sess.maxCombo : state.combo.current;
+      const tier = getComboTier(cVal);
+      const tierEl = $('comboTier');
+      if (cVal >= 3) {
+        tierEl.textContent = ' · ' + tier.label + ' ×' + tier.mult;
+        tierEl.className = 'combo-tier tier-' + tier.id;
+      } else {
+        tierEl.className = 'combo-tier hidden';
+      }
+
+      document.querySelectorAll('#synMeter .syn-pip').forEach((el) => {
+        el.classList.toggle('lit', synergy.seen.includes(el.dataset.m));
+      });
+
+      const spEl = $('spikePill');
+      if (spike.active && spike.remaining > 0) {
+        spEl.className = 'spike-pill active';
+        spEl.textContent = '🌊 FLUSSO ×' + PARAMS.POWER_SPIKE_XP_MULT + ' · ' + spike.remaining + (spike.remaining === 1 ? ' card' : ' card');
+      } else if (spike.cleanStreak >= 3) {
+        const left = PARAMS.POWER_SPIKE_TRIGGER - spike.cleanStreak;
+        spEl.className = 'spike-pill charging';
+        spEl.textContent = '🌊 Flusso tra ' + left + (left === 1 ? ' risposta pulita' : ' risposte pulite');
+      } else {
+        spEl.className = 'spike-pill hidden';
+      }
+    }
+
+    function nextCard() {
+      // #18 Tensione e rilascio: checkpoint di respiro ogni 10 card nelle sessioni lunghe
+      if (!practiceOnly && isBreatherPoint(finalized, totalUnique, items.length - pos) && breatherShownAt !== finalized) {
+        breatherShownAt = finalized;
+        showBreather();
+        return;
+      }
+      renderCard();
+      gagPausa(items[pos].card.materia);
+    }
+
+    function showBreather() {
+      $('player').classList.add('hidden');
+      $('breatherTitle').textContent = finalized + ' card completate!';
+      const left = totalUnique - finalized;
+      $('breatherText').textContent = 'Ottimo ritmo. I progressi sono già al sicuro: restano ' + left + ' card, oppure puoi fermarti qui e riprendere più tardi.';
+      $('breather').classList.remove('hidden');
+    }
+
+    $('breatherContinue').addEventListener('click', () => {
+      $('breather').classList.add('hidden');
+      $('player').classList.remove('hidden');
+      renderCard();
+    });
+    $('breatherStop').addEventListener('click', () => {
+      $('breather').classList.add('hidden');
+      showSummary({ stoppedEarly: true });
+    });
 
     function renderCard() {
       const item = items[pos];
       const card = item.card;
       busy = false;
+      item.hintLevel = 0;
+      item.eliminated = [];
       $('progress').textContent = finalized + '/' + totalUnique;
       $('progFill').style.width = (finalized / totalUnique * 100) + '%';
       const cardEl = $('card');
-      cardEl.className = 'fc-card mat-' + card.materia;
+      cardEl.className = 'fc-card mat-' + card.materia + (spike.active ? ' in-spike' : '');
       cardEl.querySelectorAll('.burst').forEach((x) => x.remove());
       rianima(cardEl, 'deal');
+
       const tag = (card.materia || '').toUpperCase() + (card.tags && card.tags[0] ? ' · ' + card.tags[0] : '');
-      $('cardTag').textContent = item.fails > 0 ? 'RIPASSO · ' + tag : tag;
+      $('cardTag').textContent = bonusMode ? 'BONUS · ' + tag : (practiceOnly ? 'RIPASSO RAPIDO · ' + tag : tag);
       const quiz = $('cardQuiz');
       if (isQuizTopic(card.topicId)) { quiz.classList.remove('hidden'); quiz.title = quizTitle(card.topicId); }
       else quiz.classList.add('hidden');
+
+      // #09 Pericolo telegrafato (icona + testo accessibile)
+      const tSlot = $('telegraphSlot');
+      tSlot.innerHTML = '';
+      for (const cue of getCardTelegraph(card, state.cards[card.id], item.fails)) {
+        const sp = document.createElement('span');
+        sp.className = 'cue cue-' + cue.kind;
+        sp.textContent = cue.icon + ' ' + cue.label;
+        tSlot.appendChild(sp);
+      }
+
       $('q').textContent = card.q;
       const explain = $('explain'); explain.className = 'fc-explain hidden';
+      const hintBox = $('hintBox'); hintBox.className = 'hint-box hidden'; hintBox.innerHTML = '';
       $('rateArea').innerHTML = ''; $('toast').textContent = '';
       nascondiCane($('dogPop'));
-      // la card nuova parte sempre dall'inizio, anche dopo una spiegazione lunga
       if (cardEl.getBoundingClientRect().top < 0) $('player').scrollIntoView({ block: 'start' });
-      const choices = $('choices'); choices.innerHTML = '';
 
+      const choices = $('choices'); choices.innerHTML = '';
       if (card.type === 'mc' || card.type === 'tf') {
         ordineScelte(card).forEach((idx) => {
           const b = document.createElement('button');
@@ -159,15 +378,69 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
           b.addEventListener('click', () => answerChoice(card, idx, b));
           choices.appendChild(b);
         });
-      } else { // open
+      } else {
         const b = document.createElement('button');
         b.className = 'btn primary fc-flip'; b.textContent = 'Mostra risposta';
         b.addEventListener('click', () => revealOpen(card));
         choices.appendChild(b);
       }
+
+      // Scaffolding / Aiuti graduati (Extra #3): mostra pulsante Indizio
+      const hAct = $('hintActions');
+      const hBtn = $('hintBtn');
+      hAct.classList.remove('hidden');
+      hBtn.disabled = false;
+      hBtn.textContent = (card.type === 'mc' && card.choices.length >= 3)
+        ? '🐾 Indizio 1/2 · Elimina scelte'
+        : '🐾 Indizio 1/2 · Bussola del concetto';
+
+      // #11 Rimonta automatica al 3° tentativo: mostra subito la bussola concettuale per sbloccare!
+      if (item.fails >= 2) {
+        const auto = computeCardHint(card, topicInfo(card.topicId), card.type === 'mc' ? 2 : 1);
+        showHintBanner('🔄 Rimonta assistita · ' + auto.title, auto.text);
+      }
+      updateMeters();
     }
 
-    function answerChoice(card, idx, btn) {
+    function showHintBanner(title, text) {
+      const box = $('hintBox');
+      box.classList.remove('hidden');
+      const row = document.createElement('div');
+      row.className = 'hint-row';
+      row.innerHTML = '<b></b><span></span>';
+      row.querySelector('b').textContent = title + ': ';
+      row.querySelector('span').textContent = text;
+      box.appendChild(row);
+    }
+
+    $('hintBtn').addEventListener('click', () => {
+      const item = items[pos];
+      if (!item || item.hintLevel >= 2) return;
+      const card = item.card;
+      item.hintLevel++;
+      item.usedHint = true;
+      const hint = computeCardHint(card, topicInfo(card.topicId), item.hintLevel);
+      if (hint.kind === 'eliminate') {
+        item.eliminated = hint.eliminated;
+        document.querySelectorAll('#choices .fc-choice').forEach((b) => {
+          if (hint.eliminated.includes(Number(b.dataset.i))) {
+            b.disabled = true;
+            b.classList.add('eliminated');
+          }
+        });
+      }
+      showHintBanner('🐾 ' + hint.title, hint.text);
+      const hBtn = $('hintBtn');
+      if (item.hintLevel === 1) {
+        const isMcElim = card.type === 'mc' && card.choices.length >= 3;
+        hBtn.textContent = isMcElim ? '🐾 Indizio 2/2 · Bussola concettuale' : '🐾 Indizio 2/2 · Spunto chiave';
+      } else {
+        $('hintActions').classList.add('hidden');
+      }
+    });
+
+    function answerChoice(card, idx) {
+      $('hintActions').classList.add('hidden');
       const isCorrect = idx === card.answer;
       document.querySelectorAll('#choices .fc-choice').forEach((b) => {
         const i = Number(b.dataset.i);
@@ -179,6 +452,7 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
     }
 
     function revealOpen(card) {
+      $('hintActions').classList.add('hidden');
       $('choices').innerHTML = '';
       reveal(card, null, true);
       rianima($('card'), 'flip');
@@ -203,7 +477,6 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
       } else {
         explain.appendChild(document.createTextNode(card.explain || ''));
       }
-      // ponte verso le Risorse
       const link = ripasso(card.topicId);
       if (link) {
         const a = document.createElement('a');
@@ -217,37 +490,59 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
       if (isCorrect !== null) colpo($('card'), isCorrect, isCorrect ? state.combo.current + 1 : 0);
       if (isCorrect !== null) gagRisposta(isCorrect, card.materia);
       if (isCorrect) perCarta(card);
-      if (isCorrect === false) mostraCane($('dogPop'));   // risposta multipla sbagliata
+      if (isCorrect === false) mostraCane($('dogPop'));
       buildRating(card, isCorrect, isOpen);
     }
 
     function buildRating(card, isCorrect, isOpen) {
       const area = $('rateArea');
       const item = items[pos];
+
+      // Modalità pratica rapida / bonus: singolo tasto Avanti (non altera FSRS)
+      if (practiceOnly) {
+        const b = document.createElement('button');
+        b.className = 'btn primary';
+        b.textContent = (pos + 1 >= items.length) ? 'Chiudi pratica →' : 'Prossima →';
+        b.addEventListener('click', () => resolvePractice(card, isCorrect === false ? RATING.AGAIN : RATING.GOOD));
+        area.appendChild(b);
+        return;
+      }
+
       const prev = state.cards[card.id] || null;
       const pv = previewIntervals(prev, { desiredRetention: state.settings.desiredRetention });
 
-      // sbagliata a risposta multipla: voto automatico "Di nuovo".
       if (isCorrect === false) {
         const willRetry = item.fails < MAX_FAILS;
         const b = document.createElement('button');
         b.className = 'btn primary';
-        b.innerHTML = 'Continua →' + (willRetry ? '<small>la rivediamo tra poco</small>' : '');
+        b.innerHTML = 'Continua →' + (willRetry ? '<small>torna per la Rimonta tra poco</small>' : '');
         b.addEventListener('click', () => resolve(card, RATING.AGAIN));
         area.appendChild(b);
         return;
       }
 
-      const wrap = document.createElement('div');
-      wrap.className = 'rate' + (!isOpen ? ' correct-only' : '');
-      // per le card aperte includo "Di nuovo"; per le risposte multiple corrette no.
+      // Onestà didattica: se ha usato un indizio, non offriamo "Facile"
+      const allowEasy = !item.usedHint;
       const defs = isOpen
-        ? [[RATING.AGAIN, 'Di nuovo', 'r1'], [RATING.HARD, 'Difficile', 'r2'], [RATING.GOOD, 'Bene', 'r3'], [RATING.EASY, 'Facile', 'r4']]
-        : [[RATING.HARD, 'Difficile', 'r2'], [RATING.GOOD, 'Bene', 'r3'], [RATING.EASY, 'Facile', 'r4']];
+        ? (allowEasy
+            ? [[RATING.AGAIN, 'Di nuovo', 'r1'], [RATING.HARD, 'Difficile', 'r2'], [RATING.GOOD, 'Bene', 'r3'], [RATING.EASY, 'Facile', 'r4']]
+            : [[RATING.AGAIN, 'Di nuovo', 'r1'], [RATING.HARD, 'Difficile', 'r2'], [RATING.GOOD, 'Bene', 'r3']])
+        : (allowEasy
+            ? [[RATING.HARD, 'Difficile', 'r2'], [RATING.GOOD, 'Bene', 'r3'], [RATING.EASY, 'Facile', 'r4']]
+            : [[RATING.HARD, 'Difficile', 'r2'], [RATING.GOOD, 'Bene', 'r3']]);
+
+      if (item.usedHint) {
+        const note = document.createElement('div');
+        note.className = 'hint-cap-note';
+        note.textContent = 'Con indizio: voto calibrato fino a Bene.';
+        area.appendChild(note);
+      }
+
+      const wrap = document.createElement('div');
+      wrap.className = 'rate cols-' + defs.length;
       for (const [g, lbl, cls] of defs) {
         const b = document.createElement('button');
         b.className = cls;
-        // "Di nuovo" non mostra un intervallo: la card torna OGGI (tra poco), non tra X giorni.
         const sub = g === RATING.AGAIN ? 'tra poco' : ivlLabel(pv[g]);
         b.innerHTML = lbl + '<small>' + sub + '</small>';
         b.addEventListener('click', () => resolve(card, g));
@@ -256,20 +551,48 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
       area.appendChild(wrap);
     }
 
-    // Chiude o rimette in coda la card corrente.
+    function resolvePractice(card, grade) {
+      if (busy) return;
+      busy = true;
+      finalized++;
+      if (grade >= RATING.HARD) sess.correctFirst++;
+      pos++;
+      if (pos >= items.length) {
+        if (bonusMode) {
+          const reward = applyBonusReward(state, { xp: PARAMS.BONUS_XP }, CARDS_META);
+          save(state);
+          sess.xp += reward.xpGained;
+        }
+        showSummary({ fromPractice: true });
+      } else {
+        renderCard();
+      }
+    }
+
     function resolve(card, grade) {
       if (busy) return;
       busy = true;
       document.querySelectorAll('#rateArea button').forEach((b) => { b.disabled = true; });
       const item = items[pos];
       const failed = grade === RATING.AGAIN;
-      if (card.type === 'open') { gagRisposta(!failed, card.materia); if (!failed) perCarta(card); }   // le altre l'hanno già raccontato
-      if (failed) { item.fails++; mostraCane($('dogPop')); }   // copre anche le card aperte ("Di nuovo")
+      if (card.type === 'open') { gagRisposta(!failed, card.materia); if (!failed) perCarta(card); }
+      if (failed) {
+        item.fails++;
+        if (!sess.missedCards.some((c) => c.id === card.id)) sess.missedCards.push(card);
+        mostraCane($('dogPop'));
+      }
+      if (item.usedHint) sess.hintsUsed++;
 
-      // --- LEARNING STEP: sbagliata e sotto il limite → torna tra poco, NON chiude la card ---
+      // Aggiorna Sinergia & Picco di potenza
+      const synRes = stepSynergy(synergy, card.materia, !failed);
+      const spRes = stepPowerSpike(spike, { correct: !failed, usedHint: item.usedHint });
+      if (synRes.triggered) sess.synergies++;
+      if (spRes.justActivated) sess.spikes++;
+
+      // --- LEARNING STEP (Rimonta intra-sessione) ---
       if (failed && item.fails <= MAX_FAILS) {
-        state.combo.current = 0;          // sbagliata: combo azzerata
-        const eff = 3;                    // piccola XP-sforzo (non conta come ripasso "vero")
+        state.combo.current = 0;
+        const eff = 3;
         state.xp += eff;
         const day = localDay();
         const d = (state.days[day] ||= { reviews: 0, correct: 0, xp: 0, newCards: 0 });
@@ -279,26 +602,42 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
         sess.xp += eff;
         $('sessXp').textContent = sess.xp;
         $('combo').textContent = '0';
-        $('toast').textContent = 'La rivediamo tra poco (oggi). +' + eff + ' XP per averci provato';
+        updateMeters();
+        $('toast').textContent = 'Torna tra poco per la Rimonta (' + item.fails + '/' + MAX_FAILS + '). +' + eff + ' XP';
 
-        // reinserisci la stessa card più avanti nella sessione
         const at = Math.min(pos + LEARN_GAP, items.length);
         items.splice(at, 0, item);
         pos++;
-        setTimeout(() => { if (pos >= items.length) showSummary(); else nextCard(); }, 700);
+        setTimeout(() => { if (pos >= items.length) showSummary(); else nextCard(); }, 750);
         return;
       }
 
-      // --- CHIUSURA: risposta corretta, oppure errore ma limite raggiunto (la lasciamo a domani) ---
+      // --- CHIUSURA CARD ---
+      const wasComeback = !failed && item.fails > 0;
       const now = new Date().toISOString();
       const prev = state.cards[card.id] || null;
       const isNew = !prev || !prev.reps;
       const newState = fsrsReview(prev, grade, { now, desiredRetention: state.settings.desiredRetention, fuzz: true });
-      const res = applyReview(state, { cardId: card.id, grade, newCardState: newState, isNew, now }, CARDS_META);
+      const res = applyReview(state, {
+        cardId: card.id,
+        grade,
+        newCardState: newState,
+        isNew,
+        now,
+        usedHint: item.usedHint,
+        wasComeback,
+        powerSpikeMult: spRes.xpMult,
+        synergyBonusXp: synRes.bonusXp,
+        powerSpikeActivated: spRes.justActivated,
+      }, CARDS_META);
       save(state);
 
       finalized++;
-      if (res.correct && item.fails === 0) sess.correctFirst++;
+      if (res.correct && item.fails === 0) {
+        sess.correctFirst++;
+        if (!item.usedHint) sess.cleanFirst++;
+      }
+      if (wasComeback) sess.comebacks++;
       sess.xp += res.xpGained;
       sess.maxCombo = Math.max(sess.maxCombo, state.combo.current);
       res.newAchievements.forEach((id) => { if (!sess.ach.includes(id)) sess.ach.push(id); });
@@ -306,38 +645,127 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
       $('sessXp').textContent = sess.xp;
       $('combo').textContent = state.combo.current;
       rianima($('sessXp'), 'bump');
-      if (res.correct) rianima($('combo'), 'bump');
-      let msg = '+' + res.xpGained + ' XP';
-      if (res.mult > 1) msg += ' (×' + res.mult.toFixed(2) + ' combo)';
-      if (res.leveledUp) msg += ' · LIVELLO ' + res.level + '!';
-      if (failed) msg = 'La rivedrai domani — ripassa il concetto qui sopra. ' + msg;
-      $('toast').textContent = msg;
+      if (res.correct && !item.usedHint) rianima($('combo'), 'bump');
+      updateMeters();
+
+      const notes = ['+' + res.xpGained + ' XP'];
+      if (res.mult > 1) notes.push('×' + res.mult.toFixed(2) + ' combo');
+      if (spRes.xpMult > 1) notes.push('🌊 Flusso ×' + spRes.xpMult);
+      if (wasComeback) notes.unshift('🔄 Rimonta riuscita!');
+      if (synRes.triggered) notes.push('⚡ ' + synRes.reason + ' (+' + synRes.bonusXp + ')');
+      if (spRes.justActivated) notes.push('🌊 PICCO FLUSSO ATTIVO (3 card ×1.5 XP)!');
+      if (res.leveledUp) notes.push('LIVELLO ' + res.level + '!');
+
+      $('toast').textContent = failed
+        ? 'La rivedrai domani — ripassa il concetto qui sopra. +' + res.xpGained + ' XP'
+        : notes.join(' · ');
+
       if (res.newAchievements.length) {
         const span = document.createElement('span'); span.className = 'ach';
         span.textContent = 'Medaglia: ' + res.newAchievements.map((id) => ACH_BY_ID[id].icon + ' ' + ACH_BY_ID[id].name).join(', ');
         $('toast').appendChild(span);
-        if (!failed) fumetto('medaglia');   // sull'errore resta la gag dell'errore
+        if (!failed) fumetto('medaglia');
       }
       if (res.correct && state.combo.current === 23) leggenda('lebron', 'combo');
 
       pos++;
-      setTimeout(() => { if (pos >= items.length) showSummary(); else nextCard(); }, res.newAchievements.length ? 1600 : (failed ? 1100 : 450));
+      const delay = res.newAchievements.length || synRes.triggered || spRes.justActivated ? 1500 : (failed ? 1100 : 500);
+      setTimeout(() => { if (pos >= items.length) showSummary(); else nextCard(); }, delay);
     }
 
-    function showSummary() {
+    function showSummary(opts = {}) {
       chiudiGag();
       $('player').classList.add('hidden');
+      $('metersRow').classList.add('hidden');
       const s = $('summary'); s.classList.remove('hidden');
+
+      if (!opts.fromPractice && finalized > 0) {
+        const endRes = applySessionComplete(state, { finalized, hintsUsed: sess.hintsUsed }, CARDS_META);
+        if (endRes.newAchievements.length) {
+          endRes.newAchievements.forEach((id) => { if (!sess.ach.includes(id)) sess.ach.push(id); });
+        }
+        save(state);
+      }
+
+      $('sumTitle').textContent = bonusMode
+        ? 'Bonus completato!'
+        : (opts.fromPractice ? 'Ripasso rapido finito!' : (opts.stoppedEarly ? 'Ottima pausa!' : 'Sessione finita!'));
+
       $('sumDone').textContent = finalized;
-      $('sumAcc').textContent = finalized ? Math.round(sess.correctFirst / finalized * 100) + '%' : '0%';
+      const acc = finalized ? Math.round(sess.correctFirst / finalized * 100) : 0;
+      const cleanAcc = finalized ? Math.round(sess.cleanFirst / finalized * 100) : 0;
+      $('sumAcc').textContent = (practiceOnly ? acc : cleanAcc) + '%';
+      $('sumAccLbl').textContent = practiceOnly ? 'corrette' : (sess.hintsUsed > 0 ? 'senza aiuti' : 'al primo colpo');
       contaSu($('sumXp'), sess.xp);
-      $('progress').textContent = finalized + '/' + totalUnique;
-      $('progFill').style.width = '100%';
-      s.scrollIntoView({ block: 'nearest' });
-      // meno di metà al primo colpo = consolazione; perfetto solo se tutte al primo colpo
-      fumetto(sess.correctFirst < finalized / 2 ? 'sconfitta' : 'vittoria', { perfetto: sess.correctFirst === finalized, dove: '#gagFine' });
       $('sumCombo').textContent = sess.maxCombo;
-      if (sess.ach.length) $('sumAch').textContent = (sess.ach.length === 1 ? 'Nuova medaglia: ' : 'Nuove medaglie: ') + sess.ach.map((id) => ACH_BY_ID[id].icon + ' ' + ACH_BY_ID[id].name).join(', ');
+      $('progress').textContent = finalized + '/' + totalUnique;
+      $('progFill').style.width = (totalUnique ? Math.round(finalized / totalUnique * 100) : 100) + '%';
+      s.scrollIntoView({ block: 'nearest' });
+
+      // #16 Gareggia con te stesso + #13 Ci sei quasi + log di competenza
+      const ins = $('sumInsights');
+      ins.innerHTML = '';
+      const chips = [];
+      if (!practiceOnly && finalized > 0) {
+        if (sess.baselineAcc7 != null) {
+          const diff = cleanAcc - sess.baselineAcc7;
+          if (diff >= 3) chips.push('📈 Rispetto alla tua media 7gg (' + sess.baselineAcc7 + '%): <b>+' + diff + '% oggi</b>');
+          else if (diff <= -5) chips.push('💪 Giornata tosta (' + cleanAcc + '% vs media ' + sess.baselineAcc7 + '%): sono proprio queste card a costruire memoria.');
+          else chips.push('⚖️ In linea con la tua media 7gg (' + sess.baselineAcc7 + '%).');
+        }
+        if (sess.comebacks > 0) chips.push('🔄 <b>' + sess.comebacks + '</b> ' + (sess.comebacks === 1 ? 'rimonta riuscita' : 'rimonte riuscite'));
+        if (sess.hintsUsed > 0) chips.push('🐾 Indizi usati: <b>' + sess.hintsUsed + '</b> (tracciati con onestà)');
+        if (sess.synergies > 0) chips.push('⚡ Sinergia 3 materie attivata <b>' + sess.synergies + '×</b>');
+        if (sess.spikes > 0) chips.push('🌊 Picco Flusso raggiunto <b>' + sess.spikes + '×</b>');
+      }
+      const lv = getLevel(state.xp);
+      const toNext = lv.span - lv.intoLevel;
+      if (toNext > 0 && toNext <= 120) {
+        chips.push('🎯 Ci sei quasi: mancano solo <b>' + toNext + ' XP</b> al Livello ' + (lv.level + 1) + '!');
+      }
+      for (const html of chips) {
+        const div = document.createElement('div');
+        div.className = 'insight-pill';
+        div.innerHTML = html;
+        ins.appendChild(div);
+      }
+
+      // #14 Riprova istantanea sugli errori della sessione
+      const retryBox = $('quickRetryBox');
+      if (!opts.fromPractice && sess.missedCards.length > 0) {
+        const mcMissed = sess.missedCards.filter((c) => c.type === 'mc' || c.type === 'tf' || c.type === 'open');
+        if (mcMissed.length > 0) {
+          retryBox.classList.remove('hidden');
+          $('quickRetryBtn').textContent = '🔄 Ripassa subito ' + (mcMissed.length === 1 ? 'la card difficile' : 'le ' + mcMissed.length + ' card difficili');
+          $('quickRetryBtn').onclick = () => launchQueue(mcMissed, { practiceOnly: true });
+        } else retryBox.classList.add('hidden');
+      } else {
+        retryBox.classList.add('hidden');
+      }
+
+      // #15 Ricompensa a sorpresa (Baule di Buggy — solo dopo sessione normale >= 4 card)
+      const bonusBox = $('bonusBox');
+      if (!opts.fromPractice && !bonusMode && finalized >= 4) {
+        const choices = buildBonusChoices(ALL_CARDS, state);
+        const grid = $('bonusGrid');
+        grid.innerHTML = '';
+        for (const ch of choices) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'bonus-card';
+          b.innerHTML = '<span class="bonus-ic">' + ch.icon + '</span><strong>' + ch.title + '</strong><small>' + ch.desc + '</small>';
+          b.addEventListener('click', () => launchQueue(ch.cards, { practiceOnly: true, bonusMode: true }));
+          grid.appendChild(b);
+        }
+        bonusBox.classList.remove('hidden');
+      } else {
+        bonusBox.classList.add('hidden');
+      }
+
+      fumetto(sess.correctFirst < finalized / 2 ? 'sconfitta' : 'vittoria', { perfetto: sess.correctFirst === finalized, dove: '#gagFine' });
+      $('sumAch').innerHTML = sess.ach.length
+        ? '<span>' + (sess.ach.length === 1 ? 'Nuova medaglia: ' : 'Nuove medaglie: ') + sess.ach.map((id) => ACH_BY_ID[id].icon + ' ' + ACH_BY_ID[id].name).join(', ') + '</span>'
+        : '';
     }
   </script>
 </BaseLayout>

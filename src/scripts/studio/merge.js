@@ -42,6 +42,20 @@ function mergeStreak(a, b, days) {
   return { current, longest: Math.max(num(a.longest), num(b.longest), current), lastDay: last };
 }
 
+function mergeChallengeBests(a, b) {
+  a = a || {}; b = b || {};
+  const out = {};
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    const ba = a[k], bb = b[k];
+    if (!ba) { out[k] = bb; continue; }
+    if (!bb) { out[k] = ba; continue; }
+    if (num(bb.score) !== num(ba.score)) out[k] = num(bb.score) > num(ba.score) ? bb : ba;
+    else if (num(bb.correct) !== num(ba.correct)) out[k] = num(bb.correct) > num(ba.correct) ? bb : ba;
+    else out[k] = (bb.date || '') > (ba.date || '') ? bb : ba;
+  }
+  return out;
+}
+
 function mergeChallenge(a, b) {
   a = a || {}; b = b || {};
   return {
@@ -49,6 +63,24 @@ function mergeChallenge(a, b) {
     bestScore: Math.max(num(a.bestScore), num(b.bestScore)),
     bestStreak: Math.max(num(a.bestStreak), num(b.bestStreak)),
     perfect: Math.max(num(a.perfect), num(b.perfect)),
+    bests: mergeChallengeBests(a.bests, b.bests),
+    pushLuckBestCashout: Math.max(num(a.pushLuckBestCashout), num(b.pushLuckBestCashout)),
+    bossUnitsCleared: [...new Set([
+      ...(Array.isArray(a.bossUnitsCleared) ? a.bossUnitsCleared : []),
+      ...(Array.isArray(b.bossUnitsCleared) ? b.bossUnitsCleared : []),
+    ])],
+  };
+}
+
+function mergeStats(a, b) {
+  a = a || {}; b = b || {};
+  return {
+    comebacks: Math.max(num(a.comebacks), num(b.comebacks)),
+    synergies: Math.max(num(a.synergies), num(b.synergies)),
+    cleanSessions: Math.max(num(a.cleanSessions), num(b.cleanSessions)),
+    hintsUsed: Math.max(num(a.hintsUsed), num(b.hintsUsed)),
+    bonusCompleted: Math.max(num(a.bonusCompleted), num(b.bonusCompleted)),
+    powerSpikes: Math.max(num(a.powerSpikes), num(b.powerSpikes)),
   };
 }
 
@@ -72,12 +104,17 @@ function mergeDays(a, b) {
   const out = {};
   for (const day of new Set([...Object.keys(a), ...Object.keys(b)])) {
     const da = a[day] || {}, db = b[day] || {};
-    out[day] = {
+    const entry = {
       reviews: Math.max(num(da.reviews), num(db.reviews)),
       correct: Math.max(num(da.correct), num(db.correct)),
       xp: Math.max(num(da.xp), num(db.xp)),
       newCards: Math.max(num(da.newCards), num(db.newCards)),
     };
+    for (const k of ['cleanFirst', 'hints', 'comebacks']) {
+      const v = Math.max(num(da[k]), num(db[k]));
+      if (v > 0) entry[k] = v;
+    }
+    out[day] = entry;
   }
   return out;
 }
@@ -117,6 +154,7 @@ export function mergeStudio(a, b) {
     settings: { ...(setLose.settings || {}), ...(setWin.settings || {}) },
     achievements: mergeAch(a.achievements, b.achievements),
     challenge: mergeChallenge(a.challenge, b.challenge),
+    stats: mergeStats(a.stats, b.stats),
     createdAt: isoOlder(a.createdAt, b.createdAt),
     updatedAt: isoNewer(a.updatedAt, b.updatedAt),
   };

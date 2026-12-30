@@ -16,11 +16,24 @@ export const CARDS_META = ALL_CARDS.map(c => ({ id: c.id, topicId: c.topicId, un
 // --- Ponte verso le Risorse ---
 const BASE = import.meta.env.BASE_URL;
 const withBase = (p) => (BASE + p).replace(/\/{2,}/g, '/');
+export { RISORSE_TOPICS };
 const TOPIC_MAP = Object.fromEntries(
-  RISORSE_TOPICS.map(t => [t.id, { titolo: t.titolo, href: withBase(t.url), materia: t.materiaKey, unita: t.unita }])
+  RISORSE_TOPICS.map(t => [t.id, {
+    titolo: t.titolo,
+    href: withBase(t.url),
+    materia: t.materiaKey,
+    unita: t.unita,
+    unitaTitolo: t.unitaTitolo || '',
+    obiettivo: t.obiettivo || '',
+    difficolta: t.difficolta || 1,
+    prereq: Array.isArray(t.prereq) ? t.prereq : [],
+  }])
 );
 export function ripasso(topicId) {
-  return TOPIC_MAP[topicId] || null; // { titolo, href } oppure null
+  return TOPIC_MAP[topicId] || null; // { titolo, href, ... } oppure null
+}
+export function topicInfo(topicId) {
+  return TOPIC_MAP[topicId] || null;
 }
 
 export const MATERIE = [
@@ -158,11 +171,52 @@ function countNewToday(state) {
 // Pool casuale per la Sfida (ignora le scadenze SRS).
 // Solo card a risposta multipla (mc/tf): la Sfida è "lampo" e a tempo, le aperte
 // (autovalutazione) non c'entrano e mandavano in crash il timer.
+// opts: { materia, unita, mode: 'classic'|'pushluck'|'boss' }
 export function challengePool(n = 10, opts = {}) {
   const materia = opts.materia || null;
-  const pool = ALL_CARDS.filter(c =>
+  const unita = opts.unita != null ? Number(opts.unita) : null;
+  const mode = opts.mode || 'classic';
+  const base = ALL_CARDS.filter(c =>
     (c.type === 'mc' || c.type === 'tf') && Array.isArray(c.choices) && c.choices.length &&
-    (!materia || c.materia === materia)
+    (!materia || c.materia === materia) &&
+    (unita == null || c.unita === unita)
   );
-  return shuffle(pool).slice(0, Math.min(n, pool.length));
+  if (mode === 'boss') {
+    const exams = base.filter(c => Array.isArray(c.tags) && c.tags.includes("prova d'esame"));
+    const pool = exams.length >= 3 ? exams : base;
+    return shuffle(pool).slice(0, Math.min(n, pool.length));
+  }
+  if (mode === 'pushluck') {
+    // Rischio progressivo (#02): parte da card 'impara' / tf e sale verso 'prova d'esame'
+    const easy = shuffle(base.filter(c => !Array.isArray(c.tags) || !c.tags.includes("prova d'esame")));
+    const hard = shuffle(base.filter(c => Array.isArray(c.tags) && c.tags.includes("prova d'esame")));
+    const takeEasy = Math.min(easy.length, Math.max(3, Math.floor(n * 0.4)));
+    const picked = [...easy.slice(0, takeEasy), ...hard.slice(0, n - takeEasy)];
+    if (picked.length < n) {
+      for (const c of shuffle(base)) {
+        if (picked.length >= n) break;
+        if (!picked.includes(c)) picked.push(c);
+      }
+    }
+    return picked.slice(0, Math.min(n, base.length));
+  }
+  return shuffle(base).slice(0, Math.min(n, base.length));
+}
+
+// Coda mirata per una singola Unità (lanciata dalla Mappa delle Competenze #19).
+export function unitQueue(state, materia, unita, cap = 15) {
+  const uNum = Number(unita);
+  const now = new Date().toISOString();
+  const pool = ALL_CARDS.filter(c => c.materia === materia && c.unita === uNum);
+  const due = [], fresh = [], weak = [], rest = [];
+  for (const c of pool) {
+    const st = state.cards[c.id];
+    if (!st || !st.reps) fresh.push(c);
+    else if (isDue(st, now)) due.push(c);
+    else if ((st.lapses || 0) > 0 || (st.d || 0) >= 6.5) weak.push(c);
+    else rest.push(c);
+  }
+  due.sort((a, b) => new Date(state.cards[a.id].due) - new Date(state.cards[b.id].due));
+  weak.sort((a, b) => ((state.cards[b.id].lapses || 0) - (state.cards[a.id].lapses || 0)));
+  return [...due, ...weak, ...fresh, ...rest].slice(0, Math.min(cap, pool.length));
 }

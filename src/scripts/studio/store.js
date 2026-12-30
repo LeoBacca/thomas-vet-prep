@@ -23,9 +23,10 @@ const defaultState = () => ({
   // newPerDay = quante card NUOVE al giorno quando NON è impostata una data obiettivo.
   // targetDate = 'YYYY-MM-DD' della prova/di quando vuoi essere pronto: se c'è, le card
   //   nuove al giorno vengono calcolate da sola (vedi cards.js recommendedNewPerDay).
-  settings: { newPerDay: 12, goalPerDay: 20, desiredRetention: 0.9, targetDate: null },
+  settings: { newPerDay: 12, goalPerDay: 20, desiredRetention: 0.9, targetDate: null, relaxedChallenge: false },
   achievements: {},        // achId -> ISO data sblocco
-  challenge: { plays: 0, bestScore: 0, bestStreak: 0, perfect: 0 },
+  challenge: { plays: 0, bestScore: 0, bestStreak: 0, perfect: 0, bests: {}, pushLuckBestCashout: 0, bossUnitsCleared: [] },
+  stats: { comebacks: 0, synergies: 0, cleanSessions: 0, hintsUsed: 0, bonusCompleted: 0, powerSpikes: 0 },
   createdAt: new Date().toISOString(),
   updatedAt: null,         // ISO ultimo salvataggio (tie-breaker per il merge cloud)
 });
@@ -101,8 +102,9 @@ function foldStored(state, raw) {
     };
     add(merged, state, cur, base, ['xp', 'reviewsTotal', 'correctTotal']);
     add(merged.challenge, state.challenge, cur.challenge, base.challenge, ['plays', 'perfect']);
+    add(merged.stats, state.stats, cur.stats, base.stats, ['comebacks', 'synergies', 'cleanSessions', 'hintsUsed', 'bonusCompleted', 'powerSpikes']);
     for (const d of Object.keys(merged.days)) {
-      add(merged.days[d], state.days[d], cur.days[d], base.days[d], ['reviews', 'correct', 'xp', 'newCards']);
+      add(merged.days[d], state.days[d], cur.days[d], base.days[d], ['reviews', 'correct', 'xp', 'newCards', 'cleanFirst', 'hints', 'comebacks']);
     }
   }
   Object.assign(state, merged); // stesso oggetto: la pagina che lo tiene in mano resta allineata
@@ -115,7 +117,14 @@ function migrate(s) {
   out.combo = { ...base.combo, ...(s.combo || {}) };
   out.streak = { ...base.streak, ...(s.streak || {}) };
   out.settings = { ...base.settings, ...(s.settings || {}) };
-  out.challenge = { ...base.challenge, ...(s.challenge || {}) };
+  const ch = s.challenge || {};
+  out.challenge = {
+    ...base.challenge,
+    ...ch,
+    bests: { ...(ch.bests || {}) },
+    bossUnitsCleared: Array.isArray(ch.bossUnitsCleared) ? [...new Set(ch.bossUnitsCleared)] : [],
+  };
+  out.stats = { ...base.stats, ...(s.stats || {}) };
   out.cards = s.cards || {};
   out.days = s.days || {};
   out.achievements = s.achievements || {};

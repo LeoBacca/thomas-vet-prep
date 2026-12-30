@@ -13,12 +13,10 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
         <a href={u('studio/')} class="fc-back">‹ Dashboard</a>
         <span class="help" tabindex="0" role="button" aria-label="Come funziona">?
           <span class="help-bubble">
-            <b>Sfida lampo</b><br>
-            10 domande a risposta multipla, a tempo, solo per divertirti e fare XP
-            (<b>non cambia il ripasso</b> dello "Studia oggi"). Più rispondi veloce e di fila
-            (combo), più punti.<br>
-            Dopo ogni risposta <b>il timer si ferma</b>: leggi con calma la spiegazione e apri
-            la risorsa. A fine partita trovi l'<b>elenco degli argomenti da ripassare</b>.
+            <b>Sfida</b><br>
+            Non tocca le scadenze dello "Studia oggi". Scegli <b>Classica</b> (10 domande con Rischio ×2 opzionale) oppure <b>Raddoppia o Incassa</b> (accumuli punti in gioco e scegli quando metterli in cassaforte).<br>
+            🐾 <b>3 Gettoni Squadra</b>: usali per <b>50/50</b> o <b>Scudo</b> (protegge combo e metà piatto). Ogni gettone risparmiato vale +40 punti!<br>
+            🧠 Puoi disattivare il timer in qualsiasi momento con la <b>Modalità Rilassata</b>.
           </span>
         </span>
       </span>
@@ -27,29 +25,85 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
     </div>
 
     <div id="intro" class="s-panel vs">
-      <h1>Sfida lampo</h1>
+      <h1 id="introTitle">Sfida</h1>
       <div class="vs-buggy">
         <Mascotte src="buggy-hero.png" alt="Buggy" class="vs-img" loading="eager" />
         <div class="say" id="sfidaBuggyText">Pronti alla sfida?</div>
       </div>
-      <p class="vs-copy">10 domande a risposta multipla, 15 secondi l'una. Più sei veloce e di fila, più punti. Non tocca il ripasso: serve a divertirti e a fare XP.</p>
+      <p class="vs-copy" id="introCopy">Scegli modalità e ritmo. Non tocca il ripasso di oggi: alleni il colpo d'occhio e batti i tuoi record.</p>
+
+      <!-- Scelta modalità: Classica vs Raddoppia o Incassa (#02) -->
+      <div class="mode-switch" id="modeSwitch" role="radiogroup" aria-label="Modalità sfida">
+        <button type="button" class="mode-opt active" data-mode="classic">
+          <strong>⚡ Classica</strong>
+          <small>10 domande · Rischio ×2 opzionale</small>
+        </button>
+        <button type="button" class="mode-opt" data-mode="pushluck">
+          <strong>🎲 Raddoppia o Incassa</strong>
+          <small>Moltiplicatore fino a ×3 · scegli quando incassare</small>
+        </button>
+      </div>
+
       <div class="vs-start">
-        <label for="materia">Materia</label>
+        <label for="materia" id="materiaLbl">Materia</label>
         <select id="materia" class="btn"></select>
+
+        <!-- #04 / Stop Rule: Timer disattivabile (Modalità Rilassata) -->
+        <label class="relax-toggle">
+          <input type="checkbox" id="relaxedChk" />
+          <span>🧠 Modalità rilassata <em>(senza timer, zero pressione)</em></span>
+        </label>
+
         <button class="btn primary big-btn" id="startBtn">Inizia</button>
       </div>
-      <p class="vs-best">Record <b id="best">0</b> punti</p>
+
+      <!-- #16 Gareggia con te stesso: record per questa specifica modalità -->
+      <div class="vs-best-box">
+        <p class="vs-best" id="bestLine">Record <b id="best">0</b> punti</p>
+        <button type="button" class="link-reset hidden" id="resetModeBest">Azzera record di questa modalità</button>
+      </div>
     </div>
 
     <div id="game" class="hidden">
-      <div class="timerbar" id="timerbar"><span id="timer"></span></div>
+      <!-- Barra timer (nascosta in modalità rilassata) con stato accessibile (#09) -->
+      <div class="timer-wrap" id="timerWrap">
+        <div class="timerbar" id="timerbar"><span id="timer"></span></div>
+        <span class="timer-cue hidden" id="timerCue" role="status"></span>
+      </div>
+
+      <!-- HUD Push your luck (#02): Cassaforte vs In gioco -->
+      <div class="pl-hud hidden" id="plHud">
+        <div class="pl-box banked"><span>💰 Cassaforte</span><b id="plBanked">0</b></div>
+        <div class="pl-box pending"><span>🔥 In gioco (<em id="plMult">×1</em>)</span><b id="plPending">0</b></div>
+      </div>
+
+      <!-- #16 Ghost bar: confronto live col tuo miglior punteggio (stesse condizioni) -->
+      <div class="ghost-bar hidden" id="ghostBar">
+        <span id="ghostLabel">Tuo record: 0 pt</span>
+        <div class="ghost-track">
+          <span class="ghost-fill" id="ghostFill"></span>
+          <i class="ghost-mark" id="ghostMark" title="Il tuo record"></i>
+        </div>
+      </div>
+
+      <!-- #08 Una risorsa, due usi: 3 Gettoni Squadra + #01 Rischio ×2 -->
+      <div class="tactics-bar" id="tacticsBar">
+        <span class="tok-count" id="tokCount" title="Ogni gettone risparmiato a fine partita vale +40 punti">🎟️ <b>3/3</b></span>
+        <button type="button" class="tac-btn" id="btn5050" title="Elimina 2 risposte sbagliate (costa 1 gettone)">🐾 50/50 <small>-1</small></button>
+        <button type="button" class="tac-btn" id="btnShield" title="Se sbagli, salva la combo (e metà piatto in Raddoppia o Incassa)">🛡️ Scudo <small>-1</small></button>
+        <button type="button" class="tac-btn risk" id="btnRisk" title="Giusta: ×2 punti · Sbagliata: -50 pt e combo a 0">🎲 Rischio ×2</button>
+      </div>
+
       <div class="fc-card" id="card">
-        <span class="fc-tagrow"><span class="fc-tag" id="cardTag"></span></span>
+        <span class="fc-tagrow">
+          <span class="fc-tag" id="cardTag"></span>
+          <span id="telegraphSlot" class="telegraph-slot"></span>
+        </span>
         <div class="fc-q" id="q"></div>
         <div class="fc-choices" id="choices"></div>
         <div class="fc-explain hidden" id="explain"></div>
       </div>
-      <!-- Sull'errore: la testa di uno dei cani di Thomas incoraggia (fumetto a comparsa) -->
+      <!-- Sull'errore: la testa di uno dei cani di Thomas incoraggia -->
       <div class="s-dog hidden" id="dogPop">
         <img id="dogPopImg" alt="" width="84" height="84" />
         <div class="say" id="dogPopText"></div>
@@ -58,9 +112,10 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
     </div>
 
     <div id="end" class="s-panel s-summary hidden">
-      <p class="end-lbl">Punteggio</p>
+      <p class="end-lbl" id="endLbl">Punteggio</p>
       <h1 class="big" id="endScore">0</h1>
       <p id="endLine">—</p>
+      <div id="endGhost" class="end-ghost"></div>
       <div id="endBadge" class="s-badge"></div>
       <div class="end-buggy">
         <Mascotte src="buggy-bubble.png" alt="Buggy" class="end-img" loading="eager" />
@@ -68,8 +123,12 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
       </div>
       <Fumetto vuoto id="gagFine" class="s-gag" />
       <div id="endReport"></div>
+
+      <!-- #14 Riprova istantanea: rematch immediato + riprova solo gli errori -->
       <div class="s-tools center">
-        <button class="btn primary" id="againBtn">Rigioca</button>
+        <button class="btn primary" id="instantRetryBtn">⚡ Riprova subito</button>
+        <button class="btn hidden" id="retryErrorsBtn">🔄 Riprova solo gli errori</button>
+        <button class="btn" id="againBtn">Cambia modalità</button>
         <a class="btn" href={u('studio/')}>Dashboard</a>
       </div>
     </div>
@@ -79,6 +138,11 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
     import { load, save } from '../../scripts/studio/store.js';
     import { applyChallenge } from '../../scripts/studio/game.js';
     import { challengePool, CARDS_META, MATERIE, ALL_CARDS, ripasso } from '../../scripts/studio/cards.js';
+    import {
+      PARAMS, createPushLuck, pushLuckMult, pushLuckAnswer, pushLuckCashOut,
+      createTokens, spendToken, tokenUnusedBonus, challengeModeKey, compareGhost,
+      computeCardHint, getCardTelegraph,
+    } from '../../scripts/studio/mechanics.js';
     import { ACH_BY_ID } from '../../scripts/studio/achievements.js';
     import { buggySfida, buggySfidaWin, buggySfidaConsolazione, frasaRandom } from '../../data/frasi-mascotte.js';
     import { fumetto } from '../../scripts/fumetti.js';
@@ -86,51 +150,256 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
     import { ordineScelte, colpo, gagRisposta, chiudiGag, rianima, mostraCane, nascondiCane, contaSu } from './_fx.js';
 
     const $ = (id) => document.getElementById(id);
-    const TIME = 15; // secondi per RISPONDERE (poi il timer si ferma per leggere)
-    const N = 10;
-    let state = load();
-    let deck = [], i = 0, score = 0, combo = 0, bestCombo = 0, correctCount = 0;
-    let toReview = [];   // argomenti sbagliati/scaduti -> report finale
-    let timer = null, remaining = 0, answered = false;
+    const TIME = 15;
+    const CLASSIC_N = 10;
 
-    // Buggy hype nella schermata iniziale (cambia a ogni ritorno all'intro).
+    // Parametri URL per Prova d'Esame d'Unità (?mode=boss&materia=biologia&unita=1)
+    const urlParams = new URLSearchParams(window.location.search);
+    const bossMode = urlParams.get('mode') === 'boss' && urlParams.get('materia') && urlParams.get('unita');
+    const bossMateria = urlParams.get('materia') || '';
+    const bossUnita = urlParams.get('unita') ? Number(urlParams.get('unita')) : null;
+    const bossUnitKey = bossMode ? bossMateria + '-u' + bossUnita : null;
+
+    let state = load();
+    let mode = bossMode ? 'boss' : 'classic';
+    let relaxed = !!state.settings.relaxedChallenge;
+
+    let deck = [], i = 0, score = 0, combo = 0, bestCombo = 0, correctCount = 0;
+    let toReview = [];      // topicId sbagliati
+    let missedCards = [];   // card esatte sbagliate (per #14 Riprova solo gli errori)
+    let errorDrill = false; // true durante "Riprova solo gli errori" (non sovrascrive record)
+    let timer = null, remaining = 0, answered = false;
+    let riskActive = false;
+    let tokens = createTokens();
+    let pl = createPushLuck();
+    let modeBest = null;
+
     function setSfidaBuggy() {
       const bt = $('sfidaBuggyText'); if (bt) bt.textContent = frasaRandom(buggySfida);
     }
     setSfidaBuggy();
 
-    // popola materie disponibili (solo quelle con card a risposta multipla)
+    // Popola materie disponibili
     const have = new Set(ALL_CARDS.filter((c) => c.type === 'mc' || c.type === 'tf').map((c) => c.materia));
     const sel = $('materia');
     sel.innerHTML = '<option value="">Tutte</option>' +
       MATERIE.filter((m) => have.has(m.key)).map((m) => '<option value="' + m.key + '">' + m.emoji + ' ' + m.nome + '</option>').join('');
-    $('best').textContent = state.challenge.bestScore || 0;
+    $('relaxedChk').checked = relaxed;
 
-    $('startBtn').addEventListener('click', start);
-    $('againBtn').addEventListener('click', () => { $('end').classList.add('hidden'); $('intro').classList.remove('hidden'); state = load(); $('best').textContent = state.challenge.bestScore || 0; $('progress').textContent = ''; $('score').textContent = '0'; $('combo').textContent = '0'; setSfidaBuggy(); });
+    if (bossMode) {
+      const matObj = MATERIE.find((m) => m.key === bossMateria);
+      $('introTitle').textContent = "Prova d'Esame";
+      $('introCopy').textContent = (matObj ? matObj.emoji + ' ' + matObj.nome : bossMateria) + ' · Unità ' + bossUnita + " — Superala con almeno l'80% per conquistare la medaglia dell'unità!";
+      $('modeSwitch').classList.add('hidden');
+      $('materia').classList.add('hidden');
+      $('materiaLbl').classList.add('hidden');
+    }
 
-    function start() {
-      deck = challengePool(N, { materia: sel.value || null });
-      i = 0; score = 0; combo = 0; bestCombo = 0; correctCount = 0; toReview = [];
-      $('intro').classList.add('hidden'); $('end').classList.add('hidden'); $('game').classList.remove('hidden');
-      $('score').textContent = '0'; $('combo').textContent = '0';
+    function currentModeKey() {
+      return bossMode
+        ? challengeModeKey({ mode: 'boss', materia: bossUnitKey, relaxed })
+        : challengeModeKey({ mode, materia: sel.value, relaxed });
+    }
+
+    function refreshIntroBest() {
+      state = load();
+      const key = currentModeKey();
+      const b = state.challenge?.bests?.[key] || null;
+      const resetBtn = $('resetModeBest');
+      if (b) {
+        const acc = b.total ? Math.round((b.correct / b.total) * 100) : 0;
+        $('bestLine').innerHTML = 'Tuo record (stesse condizioni): <b id="best">' + b.score + '</b> pt · ' + acc + '% accuratezza · combo ' + (b.bestCombo || 0);
+        resetBtn.classList.remove('hidden');
+      } else {
+        $('bestLine').innerHTML = 'Nessun record ancora per questa combinazione · record globale <b id="best">' + (state.challenge.bestScore || 0) + '</b> pt';
+        resetBtn.classList.add('hidden');
+      }
+    }
+    refreshIntroBest();
+
+    // Eventi Intro
+    document.querySelectorAll('#modeSwitch .mode-opt').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        mode = btn.dataset.mode;
+        document.querySelectorAll('#modeSwitch .mode-opt').forEach((b) => b.classList.toggle('active', b === btn));
+        refreshIntroBest();
+      });
+    });
+    sel.addEventListener('change', refreshIntroBest);
+    $('relaxedChk').addEventListener('change', (e) => {
+      relaxed = !!e.target.checked;
+      state = load();
+      state.settings.relaxedChallenge = relaxed;
+      save(state);
+      refreshIntroBest();
+    });
+    $('resetModeBest').addEventListener('click', () => {
+      if (!confirm('Vuoi azzerare il record personale solo per questa modalità?')) return;
+      state = load();
+      if (state.challenge?.bests) delete state.challenge.bests[currentModeKey()];
+      save(state);
+      refreshIntroBest();
+    });
+
+    $('startBtn').addEventListener('click', () => start());
+    $('instantRetryBtn').addEventListener('click', () => start());
+    $('againBtn').addEventListener('click', () => {
+      $('end').classList.add('hidden');
+      $('intro').classList.remove('hidden');
+      $('progress').textContent = '';
+      $('score').textContent = '0';
+      $('combo').textContent = '0';
+      setSfidaBuggy();
+      refreshIntroBest();
+    });
+
+    function start(customCards = null) {
+      errorDrill = !!customCards;
+      if (customCards) {
+        deck = customCards.slice();
+      } else if (bossMode) {
+        deck = challengePool(10, { materia: bossMateria, unita: bossUnita, mode: 'boss' });
+      } else if (mode === 'pushluck') {
+        deck = challengePool(PARAMS.PUSH_LUCK_MAX_CARDS, { materia: sel.value || null, mode: 'pushluck' });
+      } else {
+        deck = challengePool(CLASSIC_N, { materia: sel.value || null, mode: 'classic' });
+      }
+      if (!deck.length) { alert('Nessuna domanda disponibile per questa selezione.'); return; }
+
+      state = load();
+      modeBest = errorDrill ? null : (state.challenge?.bests?.[currentModeKey()] || null);
+      i = 0; score = 0; combo = 0; bestCombo = 0; correctCount = 0;
+      toReview = []; missedCards = [];
+      tokens = createTokens(PARAMS.TOKENS_START);
+      pl = createPushLuck();
+
+      $('intro').classList.add('hidden');
+      $('end').classList.add('hidden');
+      $('game').classList.remove('hidden');
+      $('timerWrap').classList.toggle('hidden', relaxed);
+      $('plHud').classList.toggle('hidden', mode !== 'pushluck' || errorDrill);
+      $('score').textContent = '0';
+      $('combo').textContent = '0';
+      updatePlHud();
+      updateGhostBar();
       renderCard();
     }
 
+    function updatePlHud() {
+      if (mode !== 'pushluck' || errorDrill) return;
+      $('plBanked').textContent = pl.banked;
+      $('plPending').textContent = pl.pending;
+      $('plMult').textContent = '×' + pushLuckMult(pl.step);
+      score = pl.banked + pl.pending;
+      $('score').textContent = score;
+    }
+
+    function updateGhostBar() {
+      const bar = $('ghostBar');
+      if (!modeBest || !modeBest.score || errorDrill) { bar.classList.add('hidden'); return; }
+      bar.classList.remove('hidden');
+      const cur = mode === 'pushluck' ? (pl.banked + pl.pending) : score;
+      const maxRef = Math.max(modeBest.score, cur, 1);
+      const fillPct = Math.min(100, Math.round((cur / maxRef) * 100));
+      const markPct = Math.min(100, Math.round((modeBest.score / maxRef) * 100));
+      $('ghostFill').style.width = fillPct + '%';
+      $('ghostMark').style.left = markPct + '%';
+      const diff = cur - modeBest.score;
+      $('ghostLabel').textContent = diff > 0
+        ? '🔥 Sopra il tuo record di +' + diff + ' pt!'
+        : 'Tuo record: ' + modeBest.score + ' pt (mancano ' + Math.abs(diff) + ')';
+    }
+
+    function updateTacticsUI(card) {
+      const tb = $('tacticsBar');
+      if (errorDrill) { tb.classList.add('hidden'); return; }
+      tb.classList.remove('hidden');
+      $('tokCount').innerHTML = '🎟️ <b>' + tokens.remaining + '/' + tokens.total + '</b>';
+
+      const can5050 = !answered && tokens.remaining > 0 && card.type === 'mc' && card.choices.length >= 3 && !$('btn5050').dataset.used;
+      $('btn5050').disabled = !can5050;
+
+      const canShield = !answered && tokens.remaining > 0 && !tokens.shieldArmed;
+      $('btnShield').disabled = !canShield;
+      $('btnShield').classList.toggle('armed', tokens.shieldArmed);
+
+      const showRisk = mode === 'classic' || mode === 'boss';
+      $('btnRisk').classList.toggle('hidden', !showRisk);
+      $('btnRisk').disabled = answered;
+      $('btnRisk').classList.toggle('armed', riskActive);
+      $('btnRisk').textContent = riskActive ? '🎲 Rischio ×2 ATTIVO' : '🎲 Rischio ×2';
+    }
+
+    function renderTelegraph(card) {
+      const slot = $('telegraphSlot');
+      slot.innerHTML = '';
+      const cues = getCardTelegraph(card, null, 0);
+      if (riskActive) cues.push({ kind: 'risk', icon: '🎲', label: 'Rischio ×2 attivo' });
+      if (tokens.shieldArmed) cues.push({ kind: 'shield', icon: '🛡️', label: 'Scudo attivo' });
+      for (const c of cues) {
+        const sp = document.createElement('span');
+        sp.className = 'cue cue-' + c.kind;
+        sp.textContent = c.icon + ' ' + c.label;
+        slot.appendChild(sp);
+      }
+    }
+
+    $('btn5050').addEventListener('click', () => {
+      if (answered) return;
+      const card = deck[i];
+      if (!card || card.type !== 'mc' || card.choices.length < 3 || $('btn5050').dataset.used) return;
+      const res = spendToken(tokens, '5050');
+      if (!res.ok) return;
+      $('btn5050').dataset.used = '1';
+      const hint = computeCardHint(card, null, 1);
+      if (hint.kind === 'eliminate') {
+        document.querySelectorAll('#choices .fc-choice').forEach((b) => {
+          if (hint.eliminated.includes(Number(b.dataset.i))) {
+            b.disabled = true;
+            b.classList.add('eliminated');
+          }
+        });
+      }
+      updateTacticsUI(card);
+    });
+
+    $('btnShield').addEventListener('click', () => {
+      if (answered) return;
+      const card = deck[i];
+      const res = spendToken(tokens, 'shield');
+      if (!res.ok) return;
+      updateTacticsUI(card);
+      renderTelegraph(card);
+    });
+
+    $('btnRisk').addEventListener('click', () => {
+      if (answered) return;
+      riskActive = !riskActive;
+      updateTacticsUI(deck[i]);
+      renderTelegraph(deck[i]);
+    });
+
     function renderCard() {
       answered = false;
+      riskActive = false;
+      tokens.shieldArmed = false;
+      delete $('btn5050').dataset.used;
       nascondiCane($('dogPop'));
+
       const card = deck[i];
       const cardEl = $('card');
       cardEl.className = 'fc-card mat-' + card.materia;
       cardEl.querySelectorAll('.burst').forEach((x) => x.remove());
       rianima(cardEl, 'deal');
       if (cardEl.getBoundingClientRect().top < 0) $('game').scrollIntoView({ block: 'start' });
-      $('progress').textContent = (i + 1) + '/' + deck.length;
+
+      $('progress').textContent = (errorDrill ? 'Errori ' : '') + (i + 1) + '/' + deck.length;
       $('cardTag').textContent = (card.materia || '').toUpperCase();
+      renderTelegraph(card);
       $('q').textContent = card.q;
       $('explain').className = 'fc-explain hidden';
       $('nextArea').innerHTML = '';
+
       const choices = $('choices'); choices.innerHTML = '';
       ordineScelte(card).forEach((idx) => {
         const b = document.createElement('button');
@@ -138,7 +407,9 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
         b.addEventListener('click', () => answer(card, idx));
         choices.appendChild(b);
       });
-      startTimer();
+      updateTacticsUI(card);
+      updatePlHud();
+      if (!relaxed) startTimer();
     }
 
     function startTimer() {
@@ -146,24 +417,39 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
       $('timer').style.width = '100%';
       $('timer').classList.remove('paused');
       $('timerbar').classList.remove('danger');
+      $('timerCue').classList.add('hidden');
       const t0 = Date.now();
       clearInterval(timer);
       timer = setInterval(() => {
         if (answered) { clearInterval(timer); return; }
         remaining = TIME * 1000 - (Date.now() - t0);
-        $('timerbar').classList.toggle('danger', remaining <= 5000);
-        if (remaining <= 0) { remaining = 0; $('timer').style.width = '0%'; answer(deck[i], -1); }
-        else $('timer').style.width = (remaining / (TIME * 1000) * 100) + '%';
+        const danger = remaining <= 5000;
+        $('timerbar').classList.toggle('danger', danger);
+        if (danger && remaining > 0) {
+          $('timerCue').classList.remove('hidden');
+          $('timerCue').textContent = '⏱️ ' + Math.ceil(remaining / 1000) + 's!';
+        }
+        if (remaining <= 0) {
+          remaining = 0;
+          $('timer').style.width = '0%';
+          $('timerCue').textContent = '⏱️ Tempo scaduto!';
+          answer(deck[i], -1);
+        } else {
+          $('timer').style.width = (remaining / (TIME * 1000) * 100) + '%';
+        }
       }, 80);
     }
 
     function answer(card, idx) {
-      if (answered) return;        // niente doppi click / timeout dopo risposta
+      if (answered) return;
       answered = true;
       clearInterval(timer);
       $('timerbar').classList.remove('danger');
-      $('timer').classList.add('paused');   // il timer si ferma: tempo libero per leggere
-      const secsLeft = Math.max(0, remaining / 1000);
+      $('timer').classList.add('paused');
+      $('timerCue').classList.add('hidden');
+      updateTacticsUI(card);
+
+      const secsLeft = relaxed ? 0 : Math.max(0, remaining / 1000);
       const isCorrect = idx === card.answer;
       document.querySelectorAll('#choices .fc-choice').forEach((b) => {
         const k = Number(b.dataset.i);
@@ -173,27 +459,62 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
       });
 
       const explain = $('explain');
-      if (isCorrect) {
-        combo++; bestCombo = Math.max(bestCombo, combo); correctCount++;
-        const pts = 100 + Math.round(secsLeft * 5) + combo * 10;
-        score += pts;
-        explain.className = 'fc-explain ok';
-        explain.innerHTML = '<b class="pts">+' + pts + ' punti' + (combo > 1 ? ' · combo ×' + combo : '') + '</b>';
+      const shielded = tokens.shieldArmed;
+      tokens.shieldArmed = false;
+
+      if (mode === 'pushluck' && !errorDrill) {
+        const speedBonus = relaxed ? 10 : Math.round(secsLeft * 4);
+        const res = pushLuckAnswer(pl, { correct: isCorrect, basePts: 100 + speedBonus, shielded });
+        if (isCorrect) {
+          combo++; bestCombo = Math.max(bestCombo, combo); correctCount++;
+          explain.className = 'fc-explain ok';
+          explain.innerHTML = '<b class="pts">+' + res.gained + ' in gioco (×' + res.mult + ') · Piatto: ' + res.pending + ' pt</b>';
+        } else {
+          if (!shielded) combo = 0;
+          if (card.topicId && !toReview.includes(card.topicId)) toReview.push(card.topicId);
+          if (!missedCards.some((c) => c.id === card.id)) missedCards.push(card);
+          explain.className = 'fc-explain ko';
+          explain.innerHTML = res.outcome === 'shielded'
+            ? '<b>🛡️ Scudo attivato!</b> Salvati ' + res.saved + ' pt in cassaforte (combo protetta). '
+            : (idx === -1 ? '<b>Tempo scaduto!</b> ' : '') + '<b>Piatto perso</b> (' + res.lost + ' pt), cassaforte intatta (' + res.banked + ' pt). ';
+        }
         if (card.explain) {
-          const ex = document.createElement('div');
-          ex.className = 'fc-more';
-          ex.textContent = card.explain;
+          const ex = document.createElement('div'); ex.className = 'fc-more'; ex.textContent = card.explain;
           explain.appendChild(ex);
         }
+        updatePlHud();
       } else {
-        combo = 0;
-        if (card.topicId && !toReview.includes(card.topicId)) toReview.push(card.topicId);
-        explain.className = 'fc-explain ko';
-        explain.innerHTML = (idx === -1 ? '<b>Tempo scaduto!</b> ' : '');
-        explain.appendChild(document.createTextNode(card.explain || ''));
+        // Classica / Boss / Pratica errori
+        if (isCorrect) {
+          combo++; bestCombo = Math.max(bestCombo, combo); correctCount++;
+          const speedPts = relaxed ? 25 : Math.round(secsLeft * 5);
+          const rawPts = 100 + speedPts + combo * 10;
+          const pts = riskActive ? rawPts * PARAMS.RISK_REWARD_MULT : rawPts;
+          score += pts;
+          explain.className = 'fc-explain ok';
+          explain.innerHTML = '<b class="pts">+' + pts + ' punti' +
+            (riskActive ? ' · 🎲 RISCHIO ×2!' : '') +
+            (combo > 1 ? ' · combo ×' + combo : '') + '</b>';
+          if (card.explain) {
+            const ex = document.createElement('div'); ex.className = 'fc-more'; ex.textContent = card.explain;
+            explain.appendChild(ex);
+          }
+        } else {
+          if (!shielded) combo = 0;
+          if (riskActive && !errorDrill) score = Math.max(0, score - PARAMS.RISK_REWARD_PENALTY);
+          if (card.topicId && !toReview.includes(card.topicId)) toReview.push(card.topicId);
+          if (!missedCards.some((c) => c.id === card.id)) missedCards.push(card);
+          explain.className = 'fc-explain ko';
+          const prefix = [];
+          if (idx === -1) prefix.push('<b>Tempo scaduto!</b>');
+          if (shielded) prefix.push('<b>🛡️ Scudo: combo salvata!</b>');
+          if (riskActive && !errorDrill) prefix.push('<b>🎲 Rischio perso (-' + PARAMS.RISK_REWARD_PENALTY + ' pt)</b>');
+          explain.innerHTML = prefix.length ? prefix.join(' ') + ' ' : '';
+          explain.appendChild(document.createTextNode(card.explain || ''));
+        }
+        $('score').textContent = score;
       }
 
-      // link cliccabile alla risorsa (anche quando giusta, per riguardare)
       const link = ripasso(card.topicId);
       if (link) {
         const a = document.createElement('a');
@@ -204,54 +525,153 @@ const u = (p: string) => (base + p).replace(/\/{2,}/g, '/');
         explain.appendChild(a);
       }
 
-      $('score').textContent = score; $('combo').textContent = combo;
+      $('combo').textContent = combo;
+      updateGhostBar();
 
       colpo($('card'), isCorrect, combo);
       gagRisposta(isCorrect, card.materia);
-      // risposta giusta entro 2 secondi, oppure una card sugli animali selvatici
-      if (isCorrect && !(secsLeft >= TIME - 2 && leggenda('norris', 'lampo'))) perCarta(card);
+      if (!relaxed && isCorrect && !(secsLeft >= TIME - 2 && leggenda('norris', 'lampo'))) perCarta(card);
       rianima($('score'), 'bump');
-      if (!isCorrect) mostraCane($('dogPop'));   // un cane incoraggia (anche su timeout, idx === -1)
+      if (!isCorrect) mostraCane($('dogPop'));
 
-      // NIENTE auto-avanzamento: tasto "Continua" così c'è tutto il tempo di leggere.
-      const nb = document.createElement('button');
-      nb.className = 'btn primary';
-      nb.textContent = (i + 1 >= deck.length) ? 'Vedi risultato →' : 'Continua →';
-      nb.addEventListener('click', () => { i++; if (i >= deck.length) finish(); else renderCard(); });
-      $('nextArea').appendChild(nb);
+      // Azioni nel dock
+      const nextArea = $('nextArea');
+      if (mode === 'pushluck' && !errorDrill && isCorrect && i + 1 < deck.length) {
+        // #02 Scelta esplicita: Incassa oppure Continua
+        const row = document.createElement('div');
+        row.className = 'pl-actions';
+
+        const cashFinish = document.createElement('button');
+        cashFinish.className = 'btn pl-cash';
+        cashFinish.innerHTML = '💰 Incassa e chiudi<small>+' + pl.pending + ' pt in cassaforte</small>';
+        cashFinish.addEventListener('click', () => { pushLuckCashOut(pl); updatePlHud(); finish(i + 1); });
+
+        const cashKeep = document.createElement('button');
+        cashKeep.className = 'btn pl-bank';
+        cashKeep.innerHTML = '🔒 Metti al sicuro<small>salva e riparti da ×1</small>';
+        cashKeep.addEventListener('click', () => { pushLuckCashOut(pl); updatePlHud(); i++; renderCard(); });
+
+        const riskNext = document.createElement('button');
+        riskNext.className = 'btn primary pl-push';
+        riskNext.innerHTML = '🎲 Rischia ×' + pushLuckMult(pl.step) + '<small>piatto attuale: ' + pl.pending + ' pt</small>';
+        riskNext.addEventListener('click', () => { i++; renderCard(); });
+
+        row.append(riskNext, cashKeep, cashFinish);
+        nextArea.appendChild(row);
+      } else {
+        const nb = document.createElement('button');
+        nb.className = 'btn primary';
+        const isLast = i + 1 >= deck.length;
+        nb.textContent = isLast ? 'Vedi risultato →' : 'Continua →';
+        nb.addEventListener('click', () => {
+          i++;
+          if (i >= deck.length) {
+            if (mode === 'pushluck' && !errorDrill && pl.pending > 0) { pushLuckCashOut(pl); updatePlHud(); }
+            finish(deck.length);
+          } else renderCard();
+        });
+        nextArea.appendChild(nb);
+      }
     }
 
-    function finish() {
+    function finish(playedTotal = deck.length) {
       chiudiGag();
       $('game').classList.add('hidden');
-      const perfect = correctCount === deck.length;
-      state = load();   // riletto: un sync o un'altra scheda può averlo aggiornato durante la partita
-      const prevBest = state.challenge.bestScore || 0;
-      const res = applyChallenge(state, { score, total: deck.length, correct: correctCount, perfect, streak: bestCombo }, CARDS_META);
+      $('end').classList.remove('hidden');
+
+      if (errorDrill) {
+        $('endLbl').textContent = 'Pratica sugli errori';
+        $('endScore').textContent = correctCount + '/' + playedTotal;
+        $('endLine').textContent = correctCount === playedTotal
+          ? 'Tutte recuperate! Ottimo lavoro sul feedback immediato.'
+          : 'Hai recuperato ' + correctCount + ' card su ' + playedTotal + '.';
+        $('endGhost').innerHTML = '';
+        $('endBadge').innerHTML = '';
+        $('endBuggyText').textContent = frasaRandom(correctCount >= playedTotal / 2 ? buggySfidaWin : buggySfidaConsolazione);
+        $('retryErrorsBtn').classList.toggle('hidden', missedCards.length === 0);
+        $('retryErrorsBtn').textContent = '🔄 Riprova i ' + missedCards.length + ' rimasti';
+        $('retryErrorsBtn').onclick = () => start(missedCards.slice());
+        renderReport();
+        return;
+      }
+
+      // Bonus gettoni risparmiati (#08 Opportunity cost)
+      const tokBonus = tokenUnusedBonus(tokens);
+      const baseScore = mode === 'pushluck' ? pl.banked : score;
+      const finalScore = baseScore + tokBonus;
+      const perfect = correctCount === playedTotal && playedTotal >= 5;
+      const acc = playedTotal ? Math.round((correctCount / playedTotal) * 100) : 0;
+      const bossPassed = bossMode && playedTotal > 0 && (correctCount / playedTotal) >= PARAMS.BOSS_PASS_ACCURACY;
+
+      state = load();
+      const prevGlobalBest = state.challenge.bestScore || 0;
+      const key = currentModeKey();
+      const prevBest = state.challenge?.bests?.[key] || null;
+      const tokensUsed = tokens.used5050 + tokens.usedShield;
+      const res = applyChallenge(state, {
+        score: finalScore,
+        total: playedTotal,
+        correct: correctCount,
+        perfect,
+        streak: bestCombo,
+        modeKey: key,
+        tokensUsed,
+        pushLuckCashoutStreak: pl.maxCashoutStreak,
+        bossUnitKey,
+        bossPassed,
+      }, CARDS_META);
       save(state);
 
-      $('end').classList.remove('hidden');
-      contaSu($('endScore'), score);
+      $('endLbl').textContent = bossMode ? (bossPassed ? "Prova d'Esame superata!" : "Prova d'Esame completata") : 'Punteggio';
+      contaSu($('endScore'), finalScore);
       $('end').scrollIntoView({ block: 'nearest' });
-      $('endLine').textContent = correctCount + '/' + deck.length + ' giuste · combo max ' + bestCombo + ' · +' + res.xpGained + ' XP';
+
+      const parts = [correctCount + '/' + playedTotal + ' giuste (' + acc + '%)', 'combo max ' + bestCombo];
+      if (tokBonus > 0) parts.push('+' + tokBonus + ' pt gettoni risparmiati');
+      parts.push('+' + res.xpGained + ' XP');
+      $('endLine').textContent = parts.join(' · ');
+
+      // #16 Gareggia con te stesso + #13 Ci sei quasi
+      const ghost = compareGhost({ score: finalScore, correct: correctCount, total: playedTotal, tokensUsed }, prevBest);
+      const gBox = $('endGhost');
+      if (ghost.hasBest) {
+        if (ghost.beatScore) {
+          gBox.innerHTML = '🏆 <b>Nuovo record in questa modalità!</b> (+' + ghost.scoreDiff + ' pt rispetto al precedente ' + ghost.bestScore + ' · accuratezza ' + ghost.curAcc + '% vs ' + ghost.bestAcc + '%)';
+        } else {
+          gBox.innerHTML = '📊 Confronto col tuo record (' + ghost.bestScore + ' pt, ' + ghost.bestAcc + '%): ti mancavano <b>' + Math.abs(ghost.scoreDiff) + ' punti</b>.';
+        }
+      } else {
+        gBox.innerHTML = '🏁 Primo riferimento registrato per questa modalità: da qui puoi sfidare il tuo miglior te.';
+      }
+
       const badges = [];
+      if (bossPassed) badges.push("🏅 Prova d'Unità superata!");
       if (perfect) badges.push('Perfetto, nessun errore!');
-      if (score > prevBest) badges.push('Nuovo record!');
+      if (finalScore > prevGlobalBest) badges.push('Nuovo record assoluto!');
+      else if (res.beatModeBest && prevBest) badges.push('Nuovo record di modalità!');
+      if (pl.maxCashoutStreak >= 4) badges.push('💰 Incasso serie ×' + pl.maxCashoutStreak);
       if (res.leveledUp) badges.push('Livello ' + res.level + '!');
       if (res.newAchievements.length) badges.push(...res.newAchievements.map((id) => 'Medaglia: ' + ACH_BY_ID[id].icon + ' ' + ACH_BY_ID[id].name));
       $('endBadge').innerHTML = badges.map((b) => '<span>' + b + '</span>').join('');
 
-      // Buggy commenta il risultato: gasato se va bene, bonario se va maluccio.
-      // Un record con meno di metà giuste (es. la prima partita) non è una vittoria: resta il badge.
-      const gasato = correctCount >= deck.length * (score > prevBest ? 0.5 : 0.6);
+      const gasato = bossMode ? bossPassed : (correctCount >= playedTotal * (finalScore > prevGlobalBest ? 0.5 : 0.6));
       $('endBuggyText').textContent = frasaRandom(gasato ? buggySfidaWin : buggySfidaConsolazione);
-
       fumetto(gasato ? 'vittoria' : 'sconfitta', { perfetto: perfect, dove: '#gagFine' });
       if (correctCount <= 2) leggenda('bud', 'batosta');
+
+      // #14 Riprova solo gli errori
+      const errBtn = $('retryErrorsBtn');
+      if (missedCards.length > 0) {
+        errBtn.classList.remove('hidden');
+        errBtn.textContent = '🔄 Riprova solo gli errori (' + missedCards.length + ')';
+        errBtn.onclick = () => start(missedCards.slice());
+      } else {
+        errBtn.classList.add('hidden');
+      }
+
       renderReport();
     }
 
-    // Report finale: tutti gli argomenti sbagliati, con link cliccabile alle Risorse.
     function renderReport() {
       const box = $('endReport'); box.innerHTML = '';
       if (!toReview.length) {

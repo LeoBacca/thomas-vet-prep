@@ -66,28 +66,44 @@ export function currentStreak(state, today = localDay()) {
 
 // Applica un ripasso. Ritorna { xpGained, mult, correct, level, leveledUp, newAchievements, mastery }.
 export function applyReview(state, payload, cardsMeta) {
-  const { cardId, grade, newCardState, isNew, now = new Date().toISOString() } = payload;
+  const {
+    cardId, grade, newCardState, isNew, now = new Date().toISOString(),
+    usedHint = false, wasComeback = false, powerSpikeMult = 1,
+    synergyBonusXp = 0, powerSpikeActivated = false,
+  } = payload;
   const correct = grade >= RATING.HARD;
   const day = localDay(new Date(now));
   const hour = new Date(now).getHours();
   const beforeLevel = getLevel(state.xp).level;
+  state.stats ||= { comebacks: 0, synergies: 0, cleanSessions: 0, hintsUsed: 0, bonusCompleted: 0, powerSpikes: 0 };
 
   // 1) salva stato FSRS
   state.cards[cardId] = newCardState;
 
-  // 2) combo
-  if (correct) { state.combo.current++; state.combo.best = Math.max(state.combo.best, state.combo.current); }
-  else state.combo.current = 0;
+  // 2) combo (con indizio: non si spezza ma non sale; senza indizio: sale!)
+  if (correct) {
+    if (!usedHint) {
+      state.combo.current++;
+      state.combo.best = Math.max(state.combo.best, state.combo.current);
+    }
+  } else {
+    state.combo.current = 0;
+  }
 
   // 3) XP
   const base = BASE_XP[grade] ?? 6;
   const mult = correct ? comboMult(state.combo.current) : 1;
-  const xpGained = Math.round(base * mult) + (isNew ? 5 : 0);
+  const spike = correct && powerSpikeMult > 1 ? powerSpikeMult : 1;
+  const xpGained = Math.round(base * mult * spike) + (isNew ? 5 : 0) + (synergyBonusXp || 0);
   state.xp += xpGained;
 
-  // 4) totali
+  // 4) totali + metriche di competenza reale
   state.reviewsTotal++;
   if (correct) state.correctTotal++;
+  if (usedHint) state.stats.hintsUsed = (state.stats.hintsUsed || 0) + 1;
+  if (wasComeback && correct) state.stats.comebacks = (state.stats.comebacks || 0) + 1;
+  if (synergyBonusXp > 0) state.stats.synergies = (state.stats.synergies || 0) + 1;
+  if (powerSpikeActivated) state.stats.powerSpikes = (state.stats.powerSpikes || 0) + 1;
 
   // 5) streak
   let comeback = false;
@@ -98,9 +114,12 @@ export function applyReview(state, payload, cardsMeta) {
     state.streak.lastDay = day;
   }
 
-  // 6) giorno (heatmap)
+  // 6) giorno (heatmap + KPI competenza)
   const d = (state.days[day] ||= { reviews: 0, correct: 0, xp: 0, newCards: 0 });
   d.reviews++; if (correct) d.correct++; d.xp += xpGained; if (isNew) d.newCards++;
+  if (correct && !usedHint && !wasComeback) d.cleanFirst = (d.cleanFirst || 0) + 1;
+  if (usedHint) d.hints = (d.hints || 0) + 1;
+  if (wasComeback && correct) d.comebacks = (d.comebacks || 0) + 1;
 
   // 7) medaglie
   const mastery = computeMastery(state, cardsMeta);
@@ -111,18 +130,73 @@ export function applyReview(state, payload, cardsMeta) {
   for (const id of newAchievements) state.achievements[id] = new Date(now).toISOString();
 
   const lvl = getLevel(state.xp);
-  return { xpGained, mult, correct, level: lvl.level, leveledUp: lvl.level > beforeLevel, newAchievements, mastery };
+  return { xpGained, mult, spike, correct, level: lvl.level, leveledUp: lvl.level > beforeLevel, newAchievements, mastery };
 }
 
-// Applica il risultato di una Sfida. result = { score, total, correct, perfect, streak }
+// Registra la chiusura di una sessione (es. medaglia "Senza rete" se >= 10 card senza indizi).
+export function applySessionComplete(state, { finalized = 0, hintsUsed = 0 }, cardsMeta, now = new Date().toISOString()) {
+  state.stats ||= { comebacks: 0, synergies: 0, cleanSessions: 0, hintsUsed: 0, bonusCompleted: 0, powerSpikes: 0 };
+  if (finalized >= 10 && hintsUsed === 0) {
+    state.stats.cleanSessions = (state.stats.cleanSessions || 0) + 1;
+  }
+  const mastery = computeMastery(state, cardsMeta);
+  const newAchievements = evaluate({
+    state, mastery,
+    event: { type: 'session_end', hour: new Date(now).getHours(), finalized, hintsUsed },
+  });
+  for (const id of newAchievements) state.achievements[id] = new Date(now).toISOString();
+  return { newAchievements };
+}
+
+// Registra il completamento di una scelta bonus facoltativa (#15 Ricompensa a sorpresa).
+export function applyBonusReward(state, { xp = 25 }, cardsMeta, now = new Date().toISOString()) {
+  const beforeLevel = getLevel(state.xp).level;
+  state.stats ||= { comebacks: 0, synergies: 0, cleanSessions: 0, hintsUsed: 0, bonusCompleted: 0, powerSpikes: 0 };
+  state.stats.bonusCompleted = (state.stats.bonusCompleted || 0) + 1;
+  state.xp += xp;
+  const day = localDay(new Date(now));
+  const d = (state.days[day] ||= { reviews: 0, correct: 0, xp: 0, newCards: 0 });
+  d.xp += xp;
+  const lvl = getLevel(state.xp);
+  return { xpGained: xp, level: lvl.level, leveledUp: lvl.level > beforeLevel };
+}
+
+// Applica il risultato di una Sfida.
+// result = { score, total, correct, perfect, streak, modeKey?, tokensUsed?, pushLuckCashoutStreak?, bossUnitKey?, bossPassed? }
 export function applyChallenge(state, result, cardsMeta, now = new Date().toISOString()) {
   const beforeLevel = getLevel(state.xp).level;
   state.challenge.plays++;
   state.challenge.bestScore = Math.max(state.challenge.bestScore, result.score);
   state.challenge.bestStreak = Math.max(state.challenge.bestStreak, result.streak || 0);
   if (result.perfect) state.challenge.perfect++;
+  if ((result.pushLuckCashoutStreak || 0) > 0) {
+    state.challenge.pushLuckBestCashout = Math.max(state.challenge.pushLuckBestCashout || 0, result.pushLuckCashoutStreak);
+  }
+  if (result.bossUnitKey && result.bossPassed) {
+    state.challenge.bossUnitsCleared ||= [];
+    if (!state.challenge.bossUnitsCleared.includes(result.bossUnitKey)) {
+      state.challenge.bossUnitsCleared.push(result.bossUnitKey);
+    }
+  }
 
-  const xpGained = Math.round(result.score / 2) + (result.perfect ? 50 : 0);
+  let prevModeBest = null, beatModeBest = false;
+  if (result.modeKey) {
+    state.challenge.bests ||= {};
+    prevModeBest = state.challenge.bests[result.modeKey] || null;
+    if (!prevModeBest || result.score > (prevModeBest.score || 0)) {
+      beatModeBest = true;
+      state.challenge.bests[result.modeKey] = {
+        score: result.score,
+        correct: result.correct,
+        total: result.total,
+        bestCombo: result.streak || 0,
+        tokensUsed: result.tokensUsed || 0,
+        date: now,
+      };
+    }
+  }
+
+  const xpGained = Math.round(result.score / 2) + (result.perfect ? 50 : 0) + (result.bossPassed ? 40 : 0);
   state.xp += xpGained;
   const day = localDay(new Date(now));
   const d = (state.days[day] ||= { reviews: 0, correct: 0, xp: 0, newCards: 0 });
@@ -135,7 +209,7 @@ export function applyChallenge(state, result, cardsMeta, now = new Date().toISOS
   });
   for (const id of newAchievements) state.achievements[id] = new Date(now).toISOString();
   const lvl = getLevel(state.xp);
-  return { xpGained, level: lvl.level, leveledUp: lvl.level > beforeLevel, newAchievements };
+  return { xpGained, level: lvl.level, leveledUp: lvl.level > beforeLevel, newAchievements, prevModeBest, beatModeBest };
 }
 
 // Valutazione "passiva" (al caricamento dashboard): sblocca medaglie già meritate.
